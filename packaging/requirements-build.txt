@@ -1,0 +1,2 @@
+# Dependencias para compilar con PyInstaller (no hacen falta para ejecutar la app).
+pyinstaller>=6.0,<7

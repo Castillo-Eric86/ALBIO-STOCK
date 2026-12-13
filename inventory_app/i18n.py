@@ -1,0 +1,363 @@
+# Traducciones y formato regional de la aplicación.
+#
+# `TRANSLATIONS` guarda un diccionario por idioma (`es` y `en`) con pares
+# clave/texto. Las claves son identificadores internos (no se muestran) y
+# las dos listas tienen que tener las mismas. `Translator` es el único que
+# lee este diccionario: las vistas le piden los textos con `translate`.
+#
+# El idioma se puede cambiar en Ajustes; todas las vistas piden sus
+# textos a `Translator.translate` para que el cambio sea inmediato.
+
+from __future__ import annotations
+
+from typing import Dict
+
+TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    "es": {
+        "app.subtitle": "Gestión de stock",
+        "nav.inventory": "Inventario",
+        "nav.settings": "Ajustes",
+        "nav.version": "Versión {version}",
+        "common.add": "Agregar",
+        "common.edit": "Editar",
+        "common.delete": "Eliminar",
+        "common.save": "Guardar",
+        "common.cancel": "Cancelar",
+        "common.close": "Cerrar",
+        "common.clear": "Limpiar",
+        "common.search": "Buscar",
+        "common.all": "Todos",
+        "common.yes": "Sí",
+        "common.no": "No",
+        "common.ok": "Aceptar",
+        "common.error": "Error",
+        "common.warning": "Advertencia",
+        "common.info": "Información",
+        "common.confirm": "Confirmar",
+        "common.continue": "Continuar",
+        "common.products": "productos",
+        "common.rows": "Filas",
+        "common.page": "Página {page} de {pages}",
+        "common.previous": "Anterior",
+        "common.next": "Siguiente",
+        "common.showing": "Mostrando {first}–{last} de {total}",
+        "common.refresh": "Actualizar",
+        "inventory.title": "Inventario",
+        "inventory.subtitle": "Administrá productos, precios y existencias.",
+        "inventory.new_product": "Nuevo producto",
+        "inventory.edit_product": "Editar producto",
+        "inventory.deleteProduct": "Eliminar producto",
+        "inventory.stock_filter": "Stock",
+        "inventory.stock_all": "Todos",
+        "inventory.stock_low": "Stock bajo",
+        "inventory.stock_out": "Sin stock",
+        "inventory.stock_ok": "Con stock",
+        "inventory.price_from": "Precio mín.",
+        "inventory.price_to": "Precio máx.",
+        "inventory.clear_filters": "Limpiar filtros",
+        "inventory.column_id": "ID",
+        "inventory.column_name": "Nombre",
+        "inventory.column_price": "Precio",
+        "inventory.column_quantity": "Cantidad",
+        "inventory.column_value": "Valor",
+        "inventory.column_status": "Estado",
+        "inventory.status_low": "Bajo",
+        "inventory.status_out": "Sin stock",
+        "inventory.status_ok": "OK",
+        "inventory.empty_title": "No hay productos todavía",
+        "inventory.empty_hint": "Agregá el primero con el botón «Nuevo producto».",
+        "inventory.no_matches": "Ningún producto coincide con los filtros.",
+        "inventory.stat_products": "Productos",
+        "inventory.stat_units": "Unidades",
+        "inventory.stat_value": "Valor total",
+        "inventory.stat_low": "Stock bajo",
+        "inventory.stat_out": "Sin stock",
+        "inventory.delete_confirm_title": "Eliminar producto",
+        "inventory.delete_confirm": "¿Querés eliminar «{name}» (ID {id})?\nEsta acción no se puede deshacer.",
+        "inventory.deleted": "El producto se eliminó correctamente.",
+        "inventory.select_first": "Primero seleccioná un producto de la tabla.",
+        "product.new_title": "Nuevo producto",
+        "product.edit_title": "Editar producto",
+        "product.hint": "Completá los datos. El ID identifica al producto y no se puede repetir.",
+        "product.id": "ID",
+        "product.name": "Nombre",
+        "product.price": "Precio",
+        "product.quantity": "Cantidad",
+        "product.id_hint": "Se sugiere el próximo ID libre.",
+        "product.error_id": "El ID tiene que ser un número entero mayor o igual a 0.",
+        "product.error_id_taken": "Ya existe otro producto con ese ID.",
+        "product.error_name": "El nombre no puede quedar vacío.",
+        "product.error_price": "El precio tiene que ser un número mayor o igual a 0.",
+        "product.error_quantity": "La cantidad tiene que ser un número entero mayor o igual a 0.",
+        "settings.title": "Ajustes",
+        "settings.subtitle": "Personalizá la apariencia y el comportamiento de la aplicación.",
+        "settings.appearance": "Apariencia",
+        "settings.theme": "Tema",
+        "settings.theme_hint": "Se aplica al instante y se guarda solo.",
+        "settings.preview": "Vista previa",
+        "settings.preview_text": "Texto principal",
+        "settings.preview_muted": "Texto suave",
+        "settings.preview_accent": "Acento",
+        "settings.preview_low": "Stock bajo",
+        "settings.preview_out": "Sin stock",
+        "settings.language": "Idioma",
+        "settings.language_hint": "El idioma se aplica al instante.",
+        "settings.inventory": "Inventario",
+        "settings.rows_per_page": "Filas por página",
+        "settings.low_stock_threshold": "Umbral de stock bajo",
+        "settings.low_stock_hint": "Los productos con cantidad igual o menor a este valor se marcan como stock bajo.",
+        "settings.behavior": "Comportamiento",
+        "settings.confirm_exit": "Confirmar antes de salir",
+        "settings.backup_on_exit": "Crear un respaldo automático al salir",
+        "settings.database": "Base de datos",
+        "settings.database_path": "Archivo",
+        "settings.open_folder": "Abrir carpeta",
+        "settings.backup_now": "Crear respaldo ahora",
+        "settings.about": "Acerca de",
+        "settings.author": "Autor",
+        "settings.version": "Versión",
+        "settings.license": "Licencia",
+        "settings.license_name": "MIT + Commons Clause (source available)",
+        "settings.license_hint": "Uso libre incluso comercial en mercados, supermercados y empresas. No se permite venderlo ni ofrecerlo como servicio alojado.",
+        "settings.view_license": "Ver licencia",
+        "settings.exit_app": "Salir de la aplicación",
+        "settings.restoreDefaults": "Restaurar valores",
+        "settings.restore_confirm_title": "Restaurar ajustes",
+        "settings.restore_confirm": "¿Querés volver a los ajustes predeterminados?\nSe van a restablecer el tema, el idioma y las preferencias.",
+        "files.menu": "Archivo",
+        "files.importCsv": "Importar CSV…",
+        "files.importJson": "Importar JSON…",
+        "files.exportCsv": "Exportar CSV…",
+        "files.exportJson": "Exportar JSON…",
+        "files.backup": "Crear respaldo",
+        "files.exit": "Salir",
+        "files.import_title": "Importar productos",
+        "files.import_warning": "Vas a importar productos desde «{file}».\n\nLos productos con un ID ya existente se actualizan con los datos del archivo.\n¿Querés continuar?",
+        "files.import_empty": "El archivo no contiene productos válidos para importar.",
+        "files.import_done": "Importación terminada.\n\nNuevos: {inserted}\nActualizados: {updated}\nOmitidos: {skipped}\nErrores: {errors}",
+        "files.import_errors": "\n\nPrimeros errores:\n{details}",
+        "files.import_invalid": "No se pudo leer el archivo:\n{error}",
+        "files.export_title": "Exportar productos",
+        "files.export_warning": "Se van a exportar {count} productos a «{file}».\n¿Querés continuar?",
+        "files.export_done": "Se exportaron {count} productos a:\n{path}",
+        "files.export_empty": "No hay productos para exportar.",
+        "files.backup_title": "Respaldo",
+        "files.backup_done": "Respaldo creado en:\n{path}",
+        "files.file_error": "No se pudo completar la operación:\n{error}",
+        "help.menu": "Ayuda",
+        "help.about": "Acerca de ALBIOSTOCK",
+        "about.title": "Acerca de ALBIOSTOCK",
+        "about.text": "ALBIOSTOCK {version}\n\nAplicación de escritorio para gestionar stock.\nPython + Tkinter + SQLite.\n\nAutor: Castillo-Eric86\nLicencia: MIT + Commons Clause, sin reventa.\n\nAtajos:\nCtrl+N  Nuevo producto\nCtrl+F  Buscar\nCtrl+I  Importar\nCtrl+Mayús+E  Exportar\nCtrl+Q  Salir",
+        "exit.title": "Salir",
+        "exit.confirm": "¿Querés salir de la aplicación?",
+        "theme.light": "Claro",
+        "theme.light_blue": "Claro azul",
+        "theme.light_green": "Claro verde",
+        "theme.dark": "Oscuro",
+        "theme.dark_blue": "Oscuro azul",
+        "theme.dark_violet": "Oscuro violeta",
+        "theme.high_contrast": "Alto contraste",
+        "language.es": "Español",
+        "language.en": "English",
+    },
+    "en": {
+        "app.subtitle": "Stock management",
+        "nav.inventory": "Inventory",
+        "nav.settings": "Settings",
+        "nav.version": "Version {version}",
+        "common.add": "Add",
+        "common.edit": "Edit",
+        "common.delete": "Delete",
+        "common.save": "Save",
+        "common.cancel": "Cancel",
+        "common.close": "Close",
+        "common.clear": "Clear",
+        "common.search": "Search",
+        "common.all": "All",
+        "common.yes": "Yes",
+        "common.no": "No",
+        "common.ok": "OK",
+        "common.error": "Error",
+        "common.warning": "Warning",
+        "common.info": "Information",
+        "common.confirm": "Confirm",
+        "common.continue": "Continue",
+        "common.products": "products",
+        "common.rows": "Rows",
+        "common.page": "Page {page} of {pages}",
+        "common.previous": "Previous",
+        "common.next": "Next",
+        "common.showing": "Showing {first}–{last} of {total}",
+        "common.refresh": "Refresh",
+        "inventory.title": "Inventory",
+        "inventory.subtitle": "Manage products, prices and stock.",
+        "inventory.new_product": "New product",
+        "inventory.edit_product": "Edit product",
+        "inventory.deleteProduct": "Delete product",
+        "inventory.stock_filter": "Stock",
+        "inventory.stock_all": "All",
+        "inventory.stock_low": "Low stock",
+        "inventory.stock_out": "Out of stock",
+        "inventory.stock_ok": "In stock",
+        "inventory.price_from": "Min. price",
+        "inventory.price_to": "Max. price",
+        "inventory.clear_filters": "Clear filters",
+        "inventory.column_id": "ID",
+        "inventory.column_name": "Name",
+        "inventory.column_price": "Price",
+        "inventory.column_quantity": "Quantity",
+        "inventory.column_value": "Value",
+        "inventory.column_status": "Status",
+        "inventory.status_low": "Low",
+        "inventory.status_out": "Out",
+        "inventory.status_ok": "OK",
+        "inventory.empty_title": "No products yet",
+        "inventory.empty_hint": "Add the first one with the «New product» button.",
+        "inventory.no_matches": "No product matches the filters.",
+        "inventory.stat_products": "Products",
+        "inventory.stat_units": "Units",
+        "inventory.stat_value": "Total value",
+        "inventory.stat_low": "Low stock",
+        "inventory.stat_out": "Out of stock",
+        "inventory.delete_confirm_title": "Delete product",
+        "inventory.delete_confirm": "Delete «{name}» (ID {id})?\nThis action cannot be undone.",
+        "inventory.deleted": "The product was deleted.",
+        "inventory.select_first": "Select a product from the table first.",
+        "product.new_title": "New product",
+        "product.edit_title": "Edit product",
+        "product.hint": "Fill in the details. The ID identifies the product and must be unique.",
+        "product.id": "ID",
+        "product.name": "Name",
+        "product.price": "Price",
+        "product.quantity": "Quantity",
+        "product.id_hint": "The next free ID is suggested.",
+        "product.error_id": "The ID must be a whole number greater than or equal to 0.",
+        "product.error_id_taken": "Another product already uses that ID.",
+        "product.error_name": "The name cannot be empty.",
+        "product.error_price": "The price must be a number greater than or equal to 0.",
+        "product.error_quantity": "The quantity must be a whole number greater than or equal to 0.",
+        "settings.title": "Settings",
+        "settings.subtitle": "Customize the look and behavior of the application.",
+        "settings.appearance": "Appearance",
+        "settings.theme": "Theme",
+        "settings.theme_hint": "Applied instantly and saved automatically.",
+        "settings.preview": "Preview",
+        "settings.preview_text": "Main text",
+        "settings.preview_muted": "Muted text",
+        "settings.preview_accent": "Accent",
+        "settings.preview_low": "Low stock",
+        "settings.preview_out": "Out of stock",
+        "settings.language": "Language",
+        "settings.language_hint": "The language is applied instantly.",
+        "settings.inventory": "Inventory",
+        "settings.rows_per_page": "Rows per page",
+        "settings.low_stock_threshold": "Low stock threshold",
+        "settings.low_stock_hint": "Products with a quantity equal to or below this value are flagged as low stock.",
+        "settings.behavior": "Behavior",
+        "settings.confirm_exit": "Confirm before exiting",
+        "settings.backup_on_exit": "Create an automatic backup on exit",
+        "settings.database": "Database",
+        "settings.database_path": "File",
+        "settings.open_folder": "Open folder",
+        "settings.backup_now": "Back up now",
+        "settings.about": "About",
+        "settings.author": "Author",
+        "settings.version": "Version",
+        "settings.license": "License",
+        "settings.license_name": "MIT + Commons Clause (source available)",
+        "settings.license_hint": "Free for commercial use in markets, supermarkets and companies. Selling it or offering it as a hosted service is not allowed.",
+        "settings.view_license": "View license",
+        "settings.exit_app": "Exit application",
+        "settings.restoreDefaults": "Restore defaults",
+        "settings.restore_confirm_title": "Restore settings",
+        "settings.restore_confirm": "Return to the default settings?\nTheme, language and preferences will be reset.",
+        "files.menu": "File",
+        "files.importCsv": "Import CSV…",
+        "files.importJson": "Import JSON…",
+        "files.exportCsv": "Export CSV…",
+        "files.exportJson": "Export JSON…",
+        "files.backup": "Create backup",
+        "files.exit": "Exit",
+        "files.import_title": "Import products",
+        "files.import_warning": "You are about to import products from «{file}».\n\nProducts with an existing ID will be updated with the file data.\nDo you want to continue?",
+        "files.import_empty": "The file does not contain valid products to import.",
+        "files.import_done": "Import finished.\n\nNew: {inserted}\nUpdated: {updated}\nSkipped: {skipped}\nErrors: {errors}",
+        "files.import_errors": "\n\nFirst errors:\n{details}",
+        "files.import_invalid": "The file could not be read:\n{error}",
+        "files.export_title": "Export products",
+        "files.export_warning": "{count} products will be exported to «{file}».\nDo you want to continue?",
+        "files.export_done": "{count} products were exported to:\n{path}",
+        "files.export_empty": "There are no products to export.",
+        "files.backup_title": "Backup",
+        "files.backup_done": "Backup created at:\n{path}",
+        "files.file_error": "The operation could not be completed:\n{error}",
+        "help.menu": "Help",
+        "help.about": "About ALBIOSTOCK",
+        "about.title": "About ALBIOSTOCK",
+        "about.text": "ALBIOSTOCK {version}\n\nDesktop application to manage stock.\nPython + Tkinter + SQLite.\n\nAuthor: Castillo-Eric86\nLicense: MIT + Commons Clause, no resale.\n\nShortcuts:\nCtrl+N  New product\nCtrl+F  Search\nCtrl+I  Import\nCtrl+Shift+E  Export\nCtrl+Q  Exit",
+        "exit.title": "Exit",
+        "exit.confirm": "Do you want to exit the application?",
+        "theme.light": "Light",
+        "theme.light_blue": "Light blue",
+        "theme.light_green": "Light green",
+        "theme.dark": "Dark",
+        "theme.dark_blue": "Dark blue",
+        "theme.dark_violet": "Dark violet",
+        "theme.high_contrast": "High contrast",
+        "language.es": "Español",
+        "language.en": "English",
+    },
+}
+
+
+class Translator:
+    # Traduce textos y da formato a números según el idioma.
+    # Resuelve textos y formatos según el idioma activo.
+    #
+    # Lo crea `InventoryApp` y lo usan todas las vistas y diálogos:
+    # `translate` para los textos, `formatMoney` y `formatNumber` para
+    # mostrar precios y cantidades con el formato de cada idioma.
+
+    def __init__(self, language: str = "es") -> None:
+        # Constructor: deja la instancia lista para usarse.
+        self.language = language if language in TRANSLATIONS else "es"
+
+    def setLanguage(self, language: str) -> None:
+        # Cambia el idioma activo (es/en).
+        #
+        # Lo llama `InventoryApp.setLanguage` y después la app se redibuja.
+        self.language = language if language in TRANSLATIONS else "es"
+
+    def translate(self, key: str, **values: object) -> str:
+        # Devuelve el texto traducido, interpolando valores si hacen falta.
+        #
+        # Busca `key` en el diccionario del idioma actual; si no está, cae al
+        # español y, en última instancia, devuelve la propia clave. Si recibe
+        # valores, los reemplaza con `str.format` (por ejemplo `{count}`).
+        # La usan todas las vistas para no dejar texto hardcodeado.
+        text = TRANSLATIONS.get(self.language, {}).get(key)
+        if text is None:
+            text = TRANSLATIONS["es"].get(key, key)
+        if values:
+            try:
+                return text.format(**values)
+            except (KeyError, IndexError):
+                return text
+        return text
+
+    def formatMoney(self, amount: float) -> str:
+        # Formatea un importe: $ 1.234,56 en español; $1,234.56 en inglés.
+        #
+        # Lo usan `InventoryView._fillTable`, `_updateStats` y los diálogos.
+        if self.language == "es":
+            formatted = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            return f"$ {formatted}"
+        return f"${amount:,.2f}"
+
+    def formatNumber(self, value: int) -> str:
+        # Formatea un entero con separador de miles según el idioma.
+        #
+        # Lo usa `InventoryView` para las cantidades y los contadores.
+        if self.language == "es":
+            return f"{value:,}".replace(",", ".")
+        return f"{value:,}"

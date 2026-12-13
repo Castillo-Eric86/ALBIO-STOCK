@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.venv-build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Compilación
+build/
+dist/
+*.spec
+
+# Datos locales (inventario, respaldos y otras bases)
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+backups/
+
+# Entorno y registros
+.env
+.env.*
+*.log
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Workflows: se agregan a mano desde la web de GitHub
+# (el push local necesitaría el permiso "workflow" del token)
+.github/workflows/
+
+# Versión vieja (sólo referencia local)
+legacy/
+
+# Editores
+.idea/
+.vscode/
