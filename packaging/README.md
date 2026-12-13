@@ -56,6 +56,6 @@ listos para descargar; sin tag, los deja como artefactos de la ejecución
 (requieren cuenta de GitHub para bajarlos).
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```

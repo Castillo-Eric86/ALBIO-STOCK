@@ -4,7 +4,7 @@ ALBIOSTOCK es una aplicación de escritorio para llevar el inventario de un
 almacén, mercado o supermercado. Guarda los productos en una base local, no
 necesita internet y funciona en computadoras no muy nuevas.
 
-**Versión 1.0.0**
+**Versión 1.1.0**
 
 ## Qué podés hacer
 
