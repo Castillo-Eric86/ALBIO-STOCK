@@ -33,10 +33,6 @@ backups/
 Thumbs.db
 desktop.ini
 
-# Workflows: se agregan a mano desde la web de GitHub
-# (el push local necesitaría el permiso "workflow" del token)
-.github/workflows/
-
 # Versión vieja (sólo referencia local)
 legacy/
 

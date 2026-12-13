@@ -1,0 +1,96 @@
+name: Compilar ejecutables
+
+# Se ejecuta a mano desde la pestaña Actions o al subir un tag "v*".
+# Con un tag, además de compilar, crea una Release con los archivos
+# listos para descargar (Linux, Windows y macOS).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+# Permite que el job de release escriba en la sección Releases.
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (Ubuntu/Debian)
+            os: ubuntu-latest
+            artifact: ALBIOSTOCK-linux
+          - name: Windows
+            os: windows-latest
+            artifact: ALBIOSTOCK-windows
+          - name: macOS
+            os: macos-latest
+            artifact: ALBIOSTOCK-macos
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Tkinter (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
+
+      - name: Verificar Tkinter
+        run: python -c "import tkinter; print('Tkinter', tkinter.TkVersion)"
+
+      - name: Instalar PyInstaller
+        run: python -m pip install -r packaging/requirements-build.txt
+
+      - name: Compilar
+        run: python build.py
+
+      - name: Empaquetar (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf ALBIOSTOCK-linux.tar.gz -C dist ALBIOSTOCK
+
+      - name: Empaquetar (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/ALBIOSTOCK -DestinationPath ALBIOSTOCK-windows.zip
+
+      - name: Empaquetar (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/ALBIOSTOCK.app" "ALBIOSTOCK-macos.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ALBIOSTOCK-*.tar.gz
+            ALBIOSTOCK-*.zip
+
+  release:
+    name: Publicar Release
+    # Sólo corre cuando el disparador fue un tag.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar los ejecutables compilados
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Crear o actualizar la Release con los archivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -lh artifacts
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/* \
+              --title "Inventario $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
