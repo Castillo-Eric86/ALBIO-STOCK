@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from inventory_app.database import Database
@@ -131,7 +132,8 @@ class DatabaseTests(unittest.TestCase):
         self._seed()
         backup_path = self.db.createBackup()
         self.assertTrue(backup_path.exists())
-        with sqlite3.connect(backup_path) as connection:
+        # `with sqlite3.connect` no cierra la conexión en Windows: se usa closing.
+        with closing(sqlite3.connect(backup_path)) as connection:
             count = connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
         self.assertEqual(count, 3)
 
@@ -155,19 +157,23 @@ class DatabaseTests(unittest.TestCase):
         connection.close()
 
         database = Database(legacy_path)
-        database.initializeDatabase()
-        products = database.allProducts()
+        try:
+            database.initializeDatabase()
+            products = database.allProducts()
+            # Otra conexión de lectura: también se cierra con closing.
+            with closing(sqlite3.connect(legacy_path)) as check:
+                tables = {
+                    row[0]
+                    for row in check.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+        finally:
+            # Sin esto, Windows no deja borrar la carpeta temporal.
+            database.closeConnection()
         self.assertEqual([p.product_id for p in products], [1, 2])
-        with sqlite3.connect(legacy_path) as check:
-            tables = {
-                row[0]
-                for row in check.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table'"
-                )
-            }
         self.assertIn("inventory_legacy_backup", tables)
         self.assertIn("products", tables)
-        database.closeConnection()
 
 
 if __name__ == "__main__":
