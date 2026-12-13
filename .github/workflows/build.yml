@@ -86,11 +86,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           ls -lh artifacts
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+          # Sin checkout, gh no puede adivinar el repositorio: se lo pasamos.
+          REPO="$GITHUB_REPOSITORY"
+          if [ -z "$(ls -A artifacts)" ]; then
+            echo "No se descargaron ejecutables; revisá los artefactos del build." >&2
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber --repo "$REPO"
           else
             gh release create "$GITHUB_REF_NAME" artifacts/* \
-              --title "Inventario $GITHUB_REF_NAME" \
+              --repo "$REPO" \
+              --title "ALBIOSTOCK $GITHUB_REF_NAME" \
               --generate-notes
           fi
