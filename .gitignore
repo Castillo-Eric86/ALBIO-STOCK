@@ -4,10 +4,17 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+env/
+ENV/
 .venv-build/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
 
 # Compilación
 build/
@@ -28,13 +35,16 @@ backups/
 .env.*
 *.log
 
+# Archivos temporales
+*.bak
+*.tmp
+*.swp
+*~
+
 # Sistema operativo
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Versión vieja (sólo referencia local)
-legacy/
 
 # Editores
 .idea/
