@@ -6,26 +6,6 @@ necesita internet y funciona en computadoras no muy nuevas.
 
 **Versión 1.0.0**
 
-## Descargar
-
-Los ejecutables se publican en la pestaña **Releases** de GitHub:
-
-- `ALBIOSTOCK-linux.tar.gz` → Linux (Ubuntu, Debian, Mint y similares)
-- `ALBIOSTOCK-windows.zip` → Windows 8, 10 y 11
-- `ALBIOSTOCK-macos.zip` → macOS
-
-Descomprimí el archivo y ejecutá `ALBIOSTOCK`.
-
-En Linux, si dice "permiso denegado":
-
-```bash
-chmod +x ALBIOSTOCK
-./ALBIOSTOCK
-```
-
-En macOS, la primera vez puede pedir confirmación: clic derecho sobre la app →
-**Abrir**.
-
 ## Qué podés hacer
 
 - Cargar, editar y borrar productos con ID, nombre, precio y cantidad.
@@ -55,6 +35,26 @@ python3 main.py
 ```
 
 En Windows y macOS, Tkinter viene incluido en el instalador oficial de Python.
+
+## Descargar
+
+Los ejecutables se publican en la pestaña **Releases** de GitHub:
+
+- `ALBIOSTOCK-linux.tar.gz` → Linux (Ubuntu, Debian, Mint y similares)
+- `ALBIOSTOCK-windows.zip` → Windows 8, 10 y 11
+- `ALBIOSTOCK-macos.zip` → macOS
+
+Descomprimí el archivo y ejecutá `ALBIOSTOCK`.
+
+En Linux, si dice "permiso denegado":
+
+```bash
+chmod +x ALBIOSTOCK
+./ALBIOSTOCK
+```
+
+En macOS, la primera vez puede pedir confirmación: clic derecho sobre la app →
+**Abrir**.
 
 ## Autor y licencia
 
