@@ -47,9 +47,9 @@ class TransferTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(loaded, self.products)
 
-    def testLegacyCsvHeaders(self) -> None:
-        # Verifica que se reconozcan los nombres de columna de la edición clásica.
-        path = self.dir / "legacy.csv"
+    def testSimpleCsvHeaders(self) -> None:
+        # Verifica que se reconozcan los nombres de columna de la edición simple.
+        path = self.dir / "simple.csv"
         path.write_text(
             "itemId,itemName,itemPrice,itemQuantity\n"
             "3,Sal,0.5,7\n"

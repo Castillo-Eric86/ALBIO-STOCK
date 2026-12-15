@@ -54,6 +54,7 @@ de compilación reemplaza la carpeta de salida. Para proteger los datos,
 
 ## GitHub Actions
 
+Escribí el texto de la publicación en [release.md](release.md).
 El workflow `.github/workflows/build.yml` compila en Ubuntu, Windows y
 macOS cuando subís un tag `v*` (o lo lanzás a mano desde la pestaña
 Actions). Con un tag, además, crea una **Release** con los tres paquetes

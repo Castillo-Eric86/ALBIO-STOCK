@@ -1,4 +1,4 @@
-# ALBIOSTOCK Legacy - inventario simple para PCs y sistemas viejos.
+# ALBIOSTOCK Simple - inventario en una sola ventana.
 #
 # Compatible con Python 3.4 o superior (la última versión que corre en
 # Windows XP; también anda en Windows 7/8/10, Linux viejos y macOS).
@@ -67,7 +67,7 @@ def maximizeWindow(window):
 
 
 def configureStyles():
-    # Prepara los colores y las fuentes de la edición clásica. Si el tema seleccionado
+    # Prepara los colores y las fuentes de la edición simple. Si el tema seleccionado
     # no está disponible, conserva el que ofrece el sistema.
     style = ttk.Style()
     try:
@@ -141,8 +141,7 @@ def configureStyles():
 # ----------------------------------------------------------------------
 def initializeDatabase():
     # Crea data.db y la tabla inventory si todavía no existen.
-    # Es la misma tabla de la versión original, así los datos viejos
-    # se pueden seguir abriendo.
+    # La edición de escritorio también puede leer esta tabla.
     connection = sqlite3.connect(DB_PATH)
     try:
         connection.execute(
@@ -395,7 +394,7 @@ def calculateTotal():
 # Ventana principal
 # ----------------------------------------------------------------------
 root = tk.Tk()
-root.title("ALBIOSTOCK Legacy - Inventario")
+root.title("ALBIOSTOCK Simple - Inventario")
 maximizeWindow(root)
 root.configure(bg=COLOR_BACKGROUND)
 root.minsize(820, 500)
@@ -413,7 +412,7 @@ tk.Label(
 ).pack(anchor="w", padx=18, pady=(12, 0))
 tk.Label(
     header,
-    text="Inventario simple · versión legacy para equipos viejos",
+    text="Edición simple · Inventario en una sola ventana",
     font=FONT_SUBTITLE,
     bg=COLOR_HEADER,
     fg=COLOR_HEADER_MUTED,

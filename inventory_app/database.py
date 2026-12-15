@@ -132,9 +132,9 @@ class Database:
             self._connection = None
 
     def initializeDatabase(self) -> None:
-        # Crea la tabla y los índices, y migra la base vieja si existe.
+        # Crea la tabla y los índices, y importa la tabla de la edición simple si existe.
         #
-        # Llama a `openConnection` y a `_migrateLegacyTable`. Es lo primero
+        # Llama a `openConnection` y a `_migrateInventoryTable`. Es lo primero
         # que ejecuta `app.py` antes de mostrar la ventana.
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = self.openConnection()
@@ -142,24 +142,24 @@ class Database:
         # que la copia. Si falla, el próximo inicio podrá volver a intentarlo.
         with connection:
             connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + ";\n" + INDEXES)
-            self._migrateLegacyTable(connection)
+            self._migrateInventoryTable(connection)
 
-    def _migrateLegacyTable(self, connection: sqlite3.Connection) -> None:
-        # Copia los productos válidos de la edición clásica y conserva la tabla original
+    def _migrateInventoryTable(self, connection: sqlite3.Connection) -> None:
+        # Copia los productos válidos de la edición simple y conserva la tabla original
         # con otro nombre. Si se repite un ID, mantiene la primera fila válida sin
         # reemplazar productos existentes.
-        legacy = connection.execute(
+        inventory_table = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'inventory'"
         ).fetchone()
-        if legacy is None:
+        if inventory_table is None:
             return
-        backup_name = "inventory_legacy_backup"
+        backup_name = "inventory_source_backup"
         exists = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
             (backup_name,),
         ).fetchone()
         if exists is not None:
-            backup_name = f"inventory_legacy_backup_{datetime.now():%Y%m%d_%H%M%S}"
+            backup_name = f"inventory_source_backup_{datetime.now():%Y%m%d_%H%M%S}"
         connection.execute(f'ALTER TABLE "inventory" RENAME TO "{backup_name}"')
         connection.execute(
             f"""
@@ -435,7 +435,7 @@ class Database:
             target.unlink(missing_ok=True)
             raise
 
-        # Aceptar también los nombres de versiones anteriores, sin borrar
+        # Reconocer los dos formatos de fecha de los respaldos sin borrar
         # copias manuales ni interpretar caracteres de la ruta como comodines.
         pattern = re.compile(
             re.escape(self.path.stem) + r"-[0-9]{8}-[0-9]{6}(?:-[0-9]{6}-[a-z0-9_]+)?\.db"

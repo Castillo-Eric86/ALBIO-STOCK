@@ -15,7 +15,7 @@ from .files import atomicTextFile
 from .models import Product, parseInteger, parseName, parsePrice
 
 # Nombres aceptados para cada columna: sirve para leer archivos
-# de la versión vieja (itemId, itemName, ...) sin pedir conversión.
+# de la edición simple (itemId, itemName, ...) sin pedir conversión.
 # Lo usa `_productFromMapping`.
 FIELD_ALIASES: Dict[str, Tuple[str, ...]] = {
     "id": ("id", "itemid", "item_id", "product_id", "productid", "codigo", "code"),

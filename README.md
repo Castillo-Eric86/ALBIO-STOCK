@@ -4,7 +4,7 @@ Inventario de escritorio para comercios y depósitos. Buscá productos, actualiz
 precios y detectá qué necesitás reponer. Funciona sin conexión y guarda los datos
 en una base SQLite local.
 
-**Versión del código 1.1.1** · [Descargar](https://github.com/Castillo-Eric86/ALBIO-STOCK/releases) · [Probar con datos de ejemplo](#probar-la-demo) · [Compilar](packaging/README.md)
+**ALBIOSTOCK 1.1.1** · [Descargar](https://github.com/Castillo-Eric86/ALBIO-STOCK/releases/latest) · [Probar con datos de ejemplo](#probar-la-demo) · [Compilar](packaging/README.md)
 
 ![Inventario de ALBIOSTOCK en español, con totales, filtros y productos con stock bajo o agotado](docs/capturas/inventario.png)
 
@@ -44,9 +44,8 @@ Para trabajar con tu inventario, usá `python3 main.py`. En Windows podés usar
 
 ## Usar un ejecutable
 
-En [Releases](https://github.com/Castillo-Eric86/ALBIO-STOCK/releases) elegí
-el archivo para tu sistema y descomprimilo en una carpeta donde puedas guardar
-datos. Revisá la versión publicada antes de descargarla.
+[Descargá ALBIOSTOCK](https://github.com/Castillo-Eric86/ALBIO-STOCK/releases/latest)
+para tu sistema y descomprimí el archivo en una carpeta donde puedas guardar datos.
 
 | Sistema | Archivo | Abrí |
 | --- | --- | --- |
@@ -83,8 +82,8 @@ id,name,price,quantity
 En **Ajustes → Base de datos** podés ver la ruta de `data.db`, abrir su carpeta
 y crear un respaldo. También podés indicar otra ruta con `INVENTORY_DB_PATH`.
 
-La carpeta `backups/` conserva los diez respaldos más recientes. Antes de
-actualizar, creá uno y guardá una copia fuera de la carpeta de la aplicación.
+La carpeta `backups/` conserva los diez respaldos más recientes. Guardá
+también una copia fuera de la carpeta de la aplicación.
 Para revisar una copia en Linux, colocala en una carpeta aparte con el nombre
 `copia.db` y ejecutá desde el proyecto, ajustando la ruta si hace falta.
 
@@ -113,12 +112,12 @@ Guardalos en una carpeta privada y evitá subirlos a GitHub.
 | Salir | `Ctrl + Q` |
 
 <details>
-<summary>Ver la edición clásica para equipos antiguos</summary>
+<summary>Ver la edición simple</summary>
 
-La [edición clásica](legacy/Inventory-Tkinter.py) reúne el formulario y la
-tabla en una sola ventana. Guarda su propia base en `legacy/data.db`.
+La [edición simple](simple/Inventory-Tkinter.py) reúne el formulario y la
+tabla en una sola ventana. Guarda su propia base en `simple/data.db`.
 
-![Edición clásica de ALBIOSTOCK con el formulario de alta y la tabla de productos](docs/capturas/legacy.png)
+![Edición simple de ALBIOSTOCK con el formulario de alta y la tabla de productos](docs/capturas/simple.png)
 
 </details>
 

@@ -237,11 +237,11 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(connection.in_transaction)
         self.assertEqual(connection.execute("SELECT COUNT(*) FROM inventory").fetchone()[0], 0)
 
-    def testLegacyMigration(self) -> None:
-        # Verifica que se copien los productos válidos de la edición clásica, se omitan
+    def testInventoryTableMigration(self) -> None:
+        # Verifica que se copien los productos válidos de la edición simple, se omitan
         # los ID repetidos y se conserve la tabla original.
-        legacy_path = Path(self.tmp.name) / "legacy.db"
-        connection = sqlite3.connect(legacy_path)
+        simple_path = Path(self.tmp.name) / "simple.db"
+        connection = sqlite3.connect(simple_path)
         connection.execute(
             "CREATE TABLE inventory(itemId INTEGER, itemName TEXT, itemPrice REAL, itemQuantity INTEGER)"
         )
@@ -259,12 +259,12 @@ class DatabaseTests(unittest.TestCase):
         connection.commit()
         connection.close()
 
-        database = Database(legacy_path)
+        database = Database(simple_path)
         try:
             database.initializeDatabase()
             products = database.allProducts()
             # Otra conexión de lectura: también se cierra con closing.
-            with closing(sqlite3.connect(legacy_path)) as check:
+            with closing(sqlite3.connect(simple_path)) as check:
                 tables = {
                     row[0]
                     for row in check.execute(
@@ -275,7 +275,7 @@ class DatabaseTests(unittest.TestCase):
             # Sin esto, Windows no deja borrar la carpeta temporal.
             database.closeConnection()
         self.assertEqual([p.product_id for p in products], [1, 2])
-        self.assertIn("inventory_legacy_backup", tables)
+        self.assertIn("inventory_source_backup", tables)
         self.assertIn("products", tables)
 
 
