@@ -21,7 +21,8 @@ jobs:
       matrix:
         include:
           - name: Linux (Ubuntu/Debian)
-            os: ubuntu-latest
+            # La base de Ubuntu 24.04 permite ejecutar el paquete en Linux Mint 22.
+            os: ubuntu-24.04
             artifact: ALBIOSTOCK-linux
           - name: Windows
             os: windows-latest
@@ -40,7 +41,7 @@ jobs:
 
       - name: Instalar Tkinter (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y python3-tk
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth x11-utils
 
       - name: Verificar Tkinter
         run: python -c "import tkinter; print('Tkinter', tkinter.TkVersion)"
@@ -50,6 +51,28 @@ jobs:
 
       - name: Compilar
         run: python build.py
+
+      - name: Comprobar el arranque del ejecutable (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          xvfb-run -a bash <<'BASH'
+          set -euo pipefail
+          export INVENTORY_DB_PATH="$RUNNER_TEMP/prueba.db"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          ./dist/ALBIOSTOCK/ALBIOSTOCK &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for intento in {1..60}; do
+            kill -0 "$pid" || exit 1
+            if test -s "$INVENTORY_DB_PATH" && xwininfo -root -tree | grep -F '"ALBIOSTOCK ' >/dev/null; then
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo 'La ventana de ALBIOSTOCK no se abrió a tiempo.'
+          exit 1
+          BASH
 
       - name: Empaquetar (Linux)
         if: runner.os == 'Linux'
