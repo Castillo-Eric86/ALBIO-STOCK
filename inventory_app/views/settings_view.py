@@ -17,15 +17,12 @@ from ..widgets import ScrollableFrame, ThemePreview, openPath
 
 
 class SettingsView(ttk.Frame):
-    # Vista de ajustes: temas, idioma y preferencias.
-    # Pestaña de configuración de la aplicación.
-    #
-    # Se arma una sola vez por render. Cada tarjeta vive en una grilla de dos
-    # columnas dentro de un `ScrollableFrame`, así también entra en pantallas
-    # chicas o en computadoras viejas con poca resolución.
+    # Organiza los ajustes en dos columnas con desplazamiento vertical para que se pueda
+    # acceder a todas las opciones en pantallas chicas.
 
     def __init__(self, parent: tk.Misc, app) -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Toma el tema y el idioma activos y prepara los controles de la pantalla de
+        # ajustes.
         super().__init__(parent, style="Content.TFrame", padding=(24, 20))
         self.app = app
         self.translator = app.translator
@@ -85,20 +82,16 @@ class SettingsView(ttk.Frame):
         ).pack(side="right")
 
     def _createCard(self, parent: ttk.Frame, title: str) -> ttk.Frame:
-        # Crea una tarjeta blanca con título y la empaqueta en la columna.
-        #
-        # Devuelve el frame interno para que cada sección agregue sus widgets.
+        # Crea una sección con título y devuelve el contenedor donde se agregan los
+        # controles.
         card = ttk.Frame(parent, style="Card.TFrame", padding=(16, 12))
         card.pack(fill="x", pady=(0, 12))
         ttk.Label(card, text=title, style="CardTitle.TLabel").pack(anchor="w", pady=(0, 10))
         return card
 
     def _buildAppearanceSection(self, parent: ttk.Frame) -> None:
-        # Selector de tema con vista previa de colores.
-        #
-        # Usa `availableThemes` para llenar el combo, `Translator.translate`
-        # para los nombres y `ThemePreview` para mostrar la paleta. Al cambiar
-        # llama a `_onThemeSelected`.
+        # Arma la lista de temas y muestra una vista previa de los colores del tema
+        # elegido.
         translator = self.translator
         card = self._createCard(parent, translator.translate("settings.appearance"))
 
@@ -125,10 +118,7 @@ class SettingsView(ttk.Frame):
         ThemePreview(card, self.theme, translator, self.app.font_family).pack(fill="x")
 
     def _buildLanguageSection(self, parent: ttk.Frame) -> None:
-        # Selector de idioma (Español/English) con cambio inmediato.
-        #
-        # Al elegir llama a `_onLanguageSelected`, que delega en
-        # `InventoryApp.setLanguage`.
+        # Permite elegir español o inglés y aplicar el cambio en el momento.
         translator = self.translator
         card = self._createCard(parent, translator.translate("settings.language"))
         row = ttk.Frame(card, style="Card.TFrame")
@@ -187,10 +177,8 @@ class SettingsView(ttk.Frame):
         ).pack(anchor="w")
 
     def _buildInventorySection(self, parent: ttk.Frame) -> None:
-        # Filas por página y umbral de stock bajo.
-        #
-        # Los spinbox llaman a `_saveRowsPerPage` y `_saveLowStockThreshold`
-        # al cambiar o al salir del campo.
+        # Agrega los controles para elegir cuántas filas mostrar por página y a partir
+        # de qué cantidad se considera bajo el stock.
         translator = self.translator
         card = self._createCard(parent, translator.translate("settings.inventory"))
 
@@ -226,9 +214,8 @@ class SettingsView(ttk.Frame):
         ).pack(anchor="w", pady=(10, 0))
 
     def _buildBehaviorSection(self, parent: ttk.Frame) -> None:
-        # Checkboxes de confirmación al salir y respaldo automático.
-        #
-        # Ambos guardan al instante con `_saveBehavior`.
+        # Agrega las casillas para confirmar la salida y crear un respaldo al cerrar la
+        # aplicación.
         translator = self.translator
         card = self._createCard(parent, translator.translate("settings.behavior"))
         self.confirm_exit_var = tk.BooleanVar(value=self.app.settings.confirm_exit)
@@ -249,10 +236,8 @@ class SettingsView(ttk.Frame):
         ).pack(anchor="w", pady=(8, 0))
 
     def _buildDatabaseSection(self, parent: ttk.Frame) -> None:
-        # Muestra la ruta de la base y los botones de carpeta y respaldo.
-        #
-        # "Abrir carpeta" llama a `openPath`; "Crear respaldo
-        # ahora" llama a `InventoryApp.createBackup`.
+        # Muestra la ruta de la base y agrega botones para abrir su carpeta o crear un
+        # respaldo.
         translator = self.translator
         card = self._createCard(parent, translator.translate("settings.database"))
         ttk.Label(
@@ -282,24 +267,20 @@ class SettingsView(ttk.Frame):
     # Acciones
     # ------------------------------------------------------------------
     def _onThemeSelected(self, _event: tk.Event) -> None:
-        # Aplica el tema elegido en el combo.
-        #
-        # Usa `availableThemes` para mapear el índice a la clave y llama a
-        # `InventoryApp.applyTheme` (que guarda y redibuja).
+        # Busca la clave del tema seleccionado en la lista y le pide a la aplicación que
+        # lo guarde y lo aplique.
         index = self.theme_combo.current()
         themes = availableThemes()
         if 0 <= index < len(themes):
             self.app.applyTheme(themes[index].key)
 
     def _onLanguageSelected(self, _event: tk.Event) -> None:
-        # Aplica el idioma elegido: 'es' o 'en'.
+        # Cambia el idioma de la interfaz según la opción elegida.
         self.app.setLanguage("es" if self.language_combo.current() == 0 else "en")
 
     def _saveRowsPerPage(self) -> None:
-        # Valida y guarda las filas por página.
-        #
-        # Usa `_clampText` y `SettingsManager.saveSettings`; la tabla toma el
-        # valor nuevo la próxima vez que se recarga.
+        # Valida y guarda la cantidad de filas por página. El cambio se aplica al volver
+        # a cargar la tabla.
         value = _clampText(self.rows_var.get(), 10, 200, self.app.settings.rows_per_page)
         self.rows_var.set(str(value))
         if value != self.app.settings.rows_per_page:
@@ -307,10 +288,8 @@ class SettingsView(ttk.Frame):
             self.app.settings_manager.saveSettings()
 
     def _saveLowStockThreshold(self) -> None:
-        # Valida y guarda el umbral de stock bajo.
-        #
-        # Usa `_clampText` y `SettingsManager.saveSettings`; afecta los
-        # colores de la tabla y los totales.
+        # Guarda el límite que determina qué productos se resaltan y se cuentan como
+        # stock bajo.
         value = _clampText(self.threshold_var.get(), 0, 999, self.app.settings.low_stock_threshold)
         self.threshold_var.set(str(value))
         if value != self.app.settings.low_stock_threshold:
@@ -324,10 +303,8 @@ class SettingsView(ttk.Frame):
         self.app.settings_manager.saveSettings()
 
     def _openLicense(self) -> None:
-        # Abre el archivo LICENSE con el programa del sistema.
-        #
-        # Usa `getLicensePath` para encontrarlo; si no está (por ejemplo en
-        # un ejecutable sin el archivo), muestra la licencia resumida.
+        # Abre el archivo de licencia con el programa predeterminado del sistema. Si
+        # falta el archivo, muestra un resumen.
         path = getLicensePath()
         if path is None:
             messagebox.showinfo(
@@ -350,10 +327,8 @@ class SettingsView(ttk.Frame):
 
 
 def _clampText(text: str, minimum: int, maximum: int, default: int) -> int:
-    # Valida el texto de un spinbox y lo deja dentro del rango.
-    #
-    # Si no es un número devuelve `default`. La usan las funciones de
-    # guardado de la vista de ajustes.
+    # Convierte el texto del campo numérico a un entero dentro del rango permitido. Si
+    # la conversión falla, usa el valor predeterminado.
     try:
         value = int(str(text).strip())
     except ValueError:

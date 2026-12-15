@@ -20,17 +20,37 @@ htmlcov/
 build/
 dist/
 *.spec
+/ALBIOSTOCK-*.tar.gz
+/ALBIOSTOCK-*.zip
 
-# Datos locales (inventario, respaldos y otras bases)
+# Bases locales, archivos auxiliares de SQLite y respaldos
 *.db
 *.db-wal
 *.db-shm
 *.db-journal
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
 backups/
 
+# Exportaciones locales, incluso si se cambia el nombre en la raíz
+/*.csv
+/*.json
+inventario-*.csv
+inventario-*.json
+exports/
+exportaciones/
+
+# La demo y sus pruebas necesitan este inventario ficticio
+!/docs/inventario-ejemplo.csv
+
 # Entorno y registros
+settings.json
 .env
 .env.*
 *.log

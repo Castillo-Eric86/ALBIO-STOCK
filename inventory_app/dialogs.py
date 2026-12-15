@@ -9,20 +9,17 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Optional
 
-from .models import Product
+from .models import Product, parseInteger, parseName, parsePrice
 from .widgets import centerWindow
 
 
 class ProductDialog(tk.Toplevel):
-    # Formulario modal para crear o editar un producto.
-    # Formulario para crear o editar un producto.
-    #
-    # Al cerrarse deja el resultado en `self.result` (None si se canceló).
-    # Lo abre `InventoryView.openProductDialog`; el bloqueo con
-    # `wait_window` hace que la vista espere a que el usuario termine.
+    # Permite cargar o editar un producto. La vista de inventario espera hasta que se
+    # guarden los datos o se cancele la operación.
 
     def __init__(self, parent: tk.Misc, app, product: Optional[Product] = None) -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Prepara el formulario, asigna los atajos de teclado y deja el cursor en el
+        # campo del nombre.
         super().__init__(parent)
         self.app = app
         self.translator = app.translator
@@ -111,7 +108,8 @@ class ProductDialog(tk.Toplevel):
         self.quantity_entry = ttk.Entry(form, textvariable=self.quantity_var)
         self.quantity_entry.grid(row=3, column=1, sticky="ew", pady=(4, 4), padx=(12, 0))
 
-        ttk.Label(form, text=translator.translate("product.id_hint"), style="Muted.TLabel").grid(
+        hint = "product.edit_hint" if self.product else "product.id_hint"
+        ttk.Label(form, text=translator.translate(hint), style="Muted.TLabel").grid(
             row=4, column=0, columnspan=2, sticky="w", pady=(0, 10)
         )
 
@@ -146,45 +144,37 @@ class ProductDialog(tk.Toplevel):
         self.error_var.set(message)
 
     def _saveProduct(self) -> None:
-        # Valida los campos y deja el `Product` listo en `self.result`.
-        #
-        # Llama a `_showError` si algo no cierra, a
-        # `Database.productExists` para no repetir IDs y a
-        # `_closeDialog` cuando todo está bien. La vista se encarga de
-        # guardarlo en la base.
+        # Valida los campos y comprueba que el ID esté disponible. Si los datos son
+        # válidos, deja el producto en self.result para que la vista lo guarde en la
+        # base.
         translator = self.translator
         self.error_var.set("")
 
-        raw_id = self.id_var.get().strip()
-        if not raw_id.isdigit():
+        try:
+            product_id = parseInteger(self.id_var.get())
+        except ValueError:
             self._showError(translator.translate("product.error_id"))
             return
-        product_id = int(raw_id)
         exclude_id = self.product.product_id if self.product else None
         if self.database.productExists(product_id, exclude_id=exclude_id):
             self._showError(translator.translate("product.error_id_taken"))
             return
 
-        name = self.name_var.get().strip()
-        if not name:
+        try:
+            name = parseName(self.name_var.get())
+        except ValueError:
             self._showError(translator.translate("product.error_name"))
             return
-
-        # Se acepta coma o punto como separador decimal.
         try:
-            price = float(self.price_var.get().strip().replace(",", "."))
+            price = parsePrice(self.price_var.get())
         except ValueError:
             self._showError(translator.translate("product.error_price"))
             return
-        if price < 0:
-            self._showError(translator.translate("product.error_price"))
-            return
-
-        quantity_text = self.quantity_var.get().strip()
-        if not quantity_text.isdigit():
+        try:
+            quantity = parseInteger(self.quantity_var.get())
+        except ValueError:
             self._showError(translator.translate("product.error_quantity"))
             return
-        quantity = int(quantity_text)
 
         self.result = Product(
             product_id=product_id,
@@ -195,14 +185,12 @@ class ProductDialog(tk.Toplevel):
         self._closeDialog()
 
     def _cancelDialog(self) -> None:
-        # Cierra sin guardar; el resultado queda en None.
+        # Cierra el formulario sin guardar y deja el resultado en None.
         self.result = None
         self._closeDialog()
 
     def _closeDialog(self) -> None:
-        # Suelta el grab y destruye la ventana.
-        #
-        # Al destruirla, `wait_window` vuelve y la vista sigue con el flujo.
+        # Devuelve el control a la ventana principal y cierra el formulario.
         try:
             self.grab_release()
         except tk.TclError:
@@ -211,8 +199,6 @@ class ProductDialog(tk.Toplevel):
 
 
 def _plainNumber(value: float) -> str:
-    # Muestra 12.5 en vez de 12.50 al editar.
-    #
-    # La usa el constructor del diálogo para precargar el precio.
-    text = f"{value:.2f}".rstrip("0").rstrip(".")
-    return text or "0"
+    # Prepara el precio para editarlo sin redondearlo. Así se puede cambiar la cantidad
+    # sin alterar los decimales del precio.
+    return str(int(value)) if float(value).is_integer() else str(value)

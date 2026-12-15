@@ -8,7 +8,9 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from typing import List, Optional
 
 # Estados posibles de stock de un producto.
@@ -16,14 +18,56 @@ from typing import List, Optional
 STOCK_OK = "ok"
 STOCK_LOW = "low"
 STOCK_OUT = "out"
+SQLITE_MAX_INT = 2**63 - 1
+
+
+def parseInteger(value: object, *, allow_decimal: bool = False) -> int:
+    # Valida que el número sea un entero no negativo dentro del rango de SQLite. Al
+    # importar, puede aceptar cantidades como 3.0 y rechaza las que tienen una parte
+    # fraccionaria.
+    text = str(value).strip()
+    if allow_decimal:
+        try:
+            number = Decimal(text)
+        except InvalidOperation as error:
+            raise ValueError from error
+        if (
+            not number.is_finite()
+            or not 0 <= number <= SQLITE_MAX_INT
+            or number != number.to_integral_value()
+        ):
+            raise ValueError
+        return int(number)
+    if not text.isdecimal():
+        raise ValueError
+    result = int(text)
+    if result > SQLITE_MAX_INT:
+        raise ValueError
+    return result
+
+
+def parsePrice(value: object) -> float:
+    # Acepta coma o punto como separador decimal y comprueba que el precio sea finito,
+    # no negativo y esté dentro del rango permitido.
+    price = float(str(value).strip().replace(",", "."))
+    if not math.isfinite(price) or not 0 <= price <= SQLITE_MAX_INT:
+        raise ValueError
+    return price
+
+
+def parseName(value: object) -> str:
+    # Quita los espacios de los extremos y verifica que el nombre tenga contenido y se
+    # pueda guardar como texto en SQLite.
+    if not isinstance(value, str) or not value.strip() or "\x00" in value:
+        raise ValueError
+    # SQLite usa UTF-8. Un JSON puede contener sustitutos Unicode aislados.
+    value.encode("utf-8")
+    return value.strip()
 
 
 @dataclass
 class Product:
-    # Producto del inventario.
-    # Un producto del inventario.
-    #
-    # Es la estructura que viaja entre la base, la tabla y el formulario.
+    # Reúne el ID, el nombre, el precio unitario y la cantidad de un producto.
 
     product_id: int
     name: str
@@ -32,10 +76,8 @@ class Product:
 
     @property
     def totalValue(self) -> float:
-        # Valor total en existencia (precio por cantidad).
-        #
-        # No llama a otras funciones. Lo usa `InventoryView._fillTable`
-        # para mostrar la columna Valor.
+        # Multiplica el precio unitario por la cantidad disponible para calcular el
+        # valor de las existencias.
         return self.price * self.quantity
 
     def stockStatus(self, lowStockThreshold: int) -> str:
@@ -53,11 +95,8 @@ class Product:
 
 @dataclass
 class InventoryFilters:
-    # Filtros y orden para la consulta de la tabla.
-    # Filtros y orden aplicados a la tabla de inventario.
-    #
-    # Lo arma `InventoryView.reloadInventory` y lo consume
-    # `Database.listProducts` (que a su vez usa `_buildFilters`).
+    # Agrupa los criterios de búsqueda, los filtros y el orden que se aplican al
+    # consultar los productos.
 
     search: str = ""
     stock_status: str = "all"  # all | low | out | ok
@@ -69,12 +108,8 @@ class InventoryFilters:
 
 @dataclass
 class InventoryState:
-    # Estado que se conserva al cambiar de tema o idioma.
-    # Estado que sobrevive a un cambio de tema o idioma.
-    #
-    # La vista de inventario se vuelve a crear cuando se cambia de tema o
-    # de idioma; este objeto conserva la búsqueda, la página y el orden.
-    # Lo guarda `InventoryApp` y lo usa `InventoryView`.
+    # Conserva los filtros, el orden y la página actual cuando se vuelve a crear la
+    # vista del inventario.
 
     search: str = ""
     stock_status: str = "all"
@@ -87,10 +122,8 @@ class InventoryState:
 
 @dataclass
 class InventoryStats:
-    # Totales que se muestran arriba de la tabla.
-    # Totales rápidos que se muestran arriba de la tabla.
-    #
-    # Los llena `Database.getStats` y los pinta `InventoryView._updateStats`.
+    # Reúne los totales del inventario y la cantidad de productos con stock bajo o
+    # agotado.
 
     product_count: int = 0
     unit_count: int = 0
@@ -101,11 +134,7 @@ class InventoryStats:
 
 @dataclass
 class ImportResult:
-    # Resultado de una importación.
-    # Resumen de una importación de productos.
-    #
-    # Lo devuelve `Database.importProducts` y lo muestra
-    # `InventoryApp._importProducts` en el mensaje final.
+    # Agrupa los resultados de la importación para mostrar un resumen al usuario.
 
     inserted: int = 0
     updated: int = 0

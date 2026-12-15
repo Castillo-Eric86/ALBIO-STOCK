@@ -5,6 +5,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Pruebas (${{ matrix.os }})
@@ -15,6 +18,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -22,7 +27,14 @@ jobs:
 
       - name: Instalar Tkinter (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y python3-tk
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
 
-      - name: Correr las pruebas
+      - name: Pruebas con interfaz (Linux)
+        if: runner.os == 'Linux'
+        env:
+          ALBIOSTOCK_GUI_TESTS: "1"
+        run: xvfb-run -a python -m unittest discover -s tests -v
+
+      - name: Pruebas unitarias
+        if: runner.os != 'Linux'
         run: python -m unittest discover -s tests -v

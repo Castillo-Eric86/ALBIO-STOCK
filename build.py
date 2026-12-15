@@ -19,11 +19,9 @@ ROOT = Path(__file__).resolve().parent
 
 
 def _checkEnvironment() -> list[str]:
-    # Revisa que estén Tkinter, PyInstaller y el punto de entrada.
-    #
-    # Devuelve la lista de problemas encontrados (vacía si está todo bien).
-    # Los scripts de `packaging/` llaman a este archivo después de preparar el
-    # entorno, así el mensaje de error es claro en cualquier sistema.
+    # Comprueba que estén disponibles Tkinter, PyInstaller y el archivo principal.
+    # También detecta bases de datos que se podrían perder al reemplazar una compilación
+    # anterior.
     problems = []
     try:
         import tkinter  # noqa: F401
@@ -40,6 +38,16 @@ def _checkEnvironment() -> list[str]:
         )
     if not (ROOT / "main.py").exists():
         problems.append("No se encontró main.py en la raíz del proyecto.")
+    # PyInstaller reemplaza la carpeta de salida al recompilar. Un usuario
+    # puede haber abierto la app directamente desde dist/ y creado su base.
+    for directory in (ROOT / "dist" / "ALBIOSTOCK", ROOT / "dist" / "ALBIOSTOCK.app"):
+        if directory.is_dir() and any(
+            path.suffix.lower() in {".db", ".sqlite", ".sqlite3"} for path in directory.rglob("*")
+        ):
+            problems.append(
+                f"Hay datos en {directory}. Cerrá la aplicación y mové esa carpeta "
+                "fuera de dist/ antes de recompilar para conservarlos."
+            )
     return problems
 
 

@@ -14,13 +14,16 @@
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import sys
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import List, Optional, Tuple
 
-from .models import ImportResult, InventoryFilters, InventoryStats, Product
+from .models import SQLITE_MAX_INT, ImportResult, InventoryFilters, InventoryStats, Product
 
 # Columnas permitidas para ordenar desde la interfaz.
 # La clave es la columna que manda la vista y el valor es el SQL seguro,
@@ -57,12 +60,8 @@ CREATE INDEX IF NOT EXISTS idx_products_price ON products(price);
 
 
 def defaultDatabasePath() -> Path:
-    # Ubica el archivo de la base de datos.
-    #
-    # Se puede forzar otra ruta con la variable de entorno INVENTORY_DB_PATH
-    # (útil para compartir la base entre máquinas o para las pruebas).
-    # Si la app está empaquetada usa la carpeta del ejecutable; si no,
-    # la carpeta del proyecto. La llama `app.py` al arrancar.
+    # Busca la ruta definida en INVENTORY_DB_PATH. Si falta, usa data.db junto al
+    # ejecutable o en la carpeta principal del proyecto.
     env_path = os.environ.get("INVENTORY_DB_PATH")
     if env_path:
         return Path(env_path).expanduser().resolve()
@@ -73,12 +72,19 @@ def defaultDatabasePath() -> Path:
     return base / "data.db"
 
 
+class ProductChangedError(Exception):
+    # Permite avisar al usuario que debe revisar la lista antes de volver a intentar el
+    # cambio.
+    """El producto cambió en otra ventana mientras se editaba o borraba."""
+
+
 class Database:
-    # Acceso a la base SQLite de productos.
-    # Acceso a la base de productos con una conexión reutilizada.
+    # Administra los productos y los respaldos del inventario con una conexión
+    # compartida a SQLite.
 
     def __init__(self, path: Path | str) -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Define las rutas de la base y de sus respaldos. La conexión se abre al usarla
+        # por primera vez.
         self.path = Path(path)
         self.backup_dir = self.path.parent / "backups"
         self._connection: Optional[sqlite3.Connection] = None
@@ -87,15 +93,17 @@ class Database:
     # Conexión y esquema
     # ------------------------------------------------------------------
     def openConnection(self) -> sqlite3.Connection:
-        # Devuelve la conexión abierta, creándola la primera vez.
-        #
-        # Llama a `sqlite3.connect` y configura la base pensando en equipos
-        # viejos: WAL para que lectura y escritura no se bloqueen, `NORMAL`
-        # de sincronización (más rápido que `FULL` y seguro con WAL), caché
-        # de 8 MB y tablas temporales en memoria. Si el sistema de archivos
-        # de red no soporta WAL, sigue funcionando en el modo por defecto.
+        # Reutiliza la conexión abierta o crea una nueva. Configura el tiempo de espera
+        # y el modo WAL para permitir consultas mientras se guardan cambios.
         if self._connection is not None:
             return self._connection
+        # Una base nueva es privada en sistemas POSIX. Respetar los permisos
+        # y la fecha de modificación de cualquier archivo que ya exista.
+        if os.name == "posix" and str(self.path) != ":memory:":
+            try:
+                self.path.touch(mode=0o600, exist_ok=False)
+            except FileExistsError:
+                pass
         connection = sqlite3.connect(str(self.path), timeout=10)
         connection.row_factory = sqlite3.Row
         try:
@@ -130,18 +138,16 @@ class Database:
         # que ejecuta `app.py` antes de mostrar la ventana.
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = self.openConnection()
-        connection.execute(SCHEMA)
-        connection.executescript(INDEXES)
-        self._migrateLegacyTable(connection)
-        connection.commit()
+        # Incluir el cambio de nombre de la tabla en la misma transacción
+        # que la copia. Si falla, el próximo inicio podrá volver a intentarlo.
+        with connection:
+            connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + ";\n" + INDEXES)
+            self._migrateLegacyTable(connection)
 
     def _migrateLegacyTable(self, connection: sqlite3.Connection) -> None:
-        # Pasa los datos de la versión vieja a la tabla nueva sin perder nada.
-        #
-        # La tabla original `inventory` se conserva renombrada como respaldo
-        # (`inventory_legacy_backup`). Si ya existe un respaldo anterior, le
-        # agrega la fecha para no pisarlo. Sólo migra filas con ID válido y
-        # conserva la primera aparición de cada ID repetido.
+        # Copia los productos válidos de la edición clásica y conserva la tabla original
+        # con otro nombre. Si se repite un ID, mantiene la primera fila válida sin
+        # reemplazar productos existentes.
         legacy = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'inventory'"
         ).fetchone()
@@ -163,7 +169,12 @@ class Database:
                    COALESCE(itemPrice, 0),
                    COALESCE(itemQuantity, 0)
             FROM "{backup_name}"
-            WHERE itemId IS NOT NULL
+            WHERE typeof(itemId) = 'integer' AND itemId >= 0
+              AND typeof(COALESCE(itemQuantity, 0)) = 'integer'
+              AND COALESCE(itemQuantity, 0) >= 0
+              AND typeof(COALESCE(itemPrice, 0)) IN ('real', 'integer')
+              AND COALESCE(itemPrice, 0) BETWEEN 0 AND {SQLITE_MAX_INT}
+            ORDER BY rowid
             """
         )
 
@@ -176,48 +187,53 @@ class Database:
         # Lo llama `InventoryView.openProductDialog` después de validar el
         # formulario. Si el ID ya existe, SQLite lanza `IntegrityError` y la
         # vista muestra el error.
-        connection = self.openConnection()
-        connection.execute(
-            "INSERT INTO products (id, name, price, quantity) VALUES (?, ?, ?, ?)",
-            (product.product_id, product.name, product.price, product.quantity),
-        )
-        connection.commit()
+        with self.openConnection() as connection:
+            connection.execute(
+                "INSERT INTO products (id, name, price, quantity) VALUES (?, ?, ?, ?)",
+                (product.product_id, product.name, product.price, product.quantity),
+            )
 
-    def updateProduct(self, original_id: int, product: Product) -> None:
-        # Actualiza un producto, permitiendo incluso cambiar su ID.
-        #
-        # `original_id` es el ID que tenía antes de editar; el resto de los
-        # valores viene del diálogo. Lo llama `InventoryView.openProductDialog`.
-        connection = self.openConnection()
-        connection.execute(
-            """
-            UPDATE products
-            SET id = ?, name = ?, price = ?, quantity = ?,
-                updated_at = datetime('now', 'localtime')
-            WHERE id = ?
-            """,
-            (
-                product.product_id,
-                product.name,
-                product.price,
-                product.quantity,
-                original_id,
-            ),
-        )
-        connection.commit()
+    def updateProduct(
+        self, original_id: int, product: Product, *, expected: Product | None = None
+    ) -> None:
+        # Actualiza los datos del producto y permite cambiar su ID. Si se recibe la
+        # versión original, comprueba que siga vigente en la misma operación.
+        where, params = self._productCondition(original_id, expected)
+        with self.openConnection() as connection:
+            cursor = connection.execute(
+                f"""
+                UPDATE products
+                SET id = ?, name = ?, price = ?, quantity = ?,
+                    updated_at = datetime('now', 'localtime')
+                WHERE {where}
+                """,
+                (product.product_id, product.name, product.price, product.quantity, *params),
+            )
+            if cursor.rowcount == 0:
+                raise ProductChangedError
 
-    def deleteProduct(self, product_id: int) -> None:
-        # Elimina un producto por ID.
-        #
-        # Lo llama `InventoryView.deleteSelected` después de confirmar.
-        connection = self.openConnection()
-        connection.execute("DELETE FROM products WHERE id = ?", (product_id,))
-        connection.commit()
+    def deleteProduct(self, product_id: int, *, expected: Product | None = None) -> None:
+        # Elimina el producto por ID. Si se indicó una versión esperada y la fila cambió
+        # o ya no existe, informa el conflicto.
+        where, params = self._productCondition(product_id, expected)
+        with self.openConnection() as connection:
+            cursor = connection.execute(f"DELETE FROM products WHERE {where}", params)
+            if cursor.rowcount == 0:
+                raise ProductChangedError
+
+    @staticmethod
+    def _productCondition(product_id: int, expected: Product | None) -> Tuple[str, tuple]:
+        # Arma la condición de búsqueda y sus parámetros. Si se recibió el producto
+        # original, compara también el nombre, el precio y la cantidad.
+        if expected is None:
+            return "id = ?", (product_id,)
+        return (
+            "id = ? AND name = ? AND price = ? AND quantity = ?",
+            (product_id, expected.name, expected.price, expected.quantity),
+        )
 
     def getProduct(self, product_id: int) -> Optional[Product]:
-        # Busca un producto puntual y lo devuelve como `Product`.
-        #
-        # Lo usan `InventoryView._selectedProduct` y las pruebas.
+        # Busca un producto por ID y devuelve None si no existe.
         row = self.openConnection().execute(
             "SELECT id, name, price, quantity FROM products WHERE id = ?",
             (product_id,),
@@ -225,10 +241,8 @@ class Database:
         return _rowToProduct(row) if row else None
 
     def productExists(self, product_id: int, exclude_id: Optional[int] = None) -> bool:
-        # Indica si el ID ya está en uso.
-        #
-        # Con `exclude_id` ignora ese producto, así al editarlo no choca
-        # consigo mismo. Lo llama `ProductDialog._saveProduct`.
+        # Comprueba si el ID está ocupado. Al editar, puede excluir el producto actual
+        # para permitir que conserve su ID.
         connection = self.openConnection()
         if exclude_id is None:
             row = connection.execute(
@@ -242,13 +256,20 @@ class Database:
         return row is not None
 
     def nextAvailableId(self) -> int:
-        # Devuelve el próximo ID libre (el mayor + 1).
-        #
-        # Lo usa `ProductDialog` para sugerir el ID al crear un producto.
-        row = self.openConnection().execute(
-            "SELECT COALESCE(MAX(id), 0) + 1 FROM products"
-        ).fetchone()
-        return int(row[0])
+        # Sugiere el número siguiente al mayor ID registrado. Si se alcanzó el límite de
+        # SQLite, busca el primer ID positivo disponible.
+        connection = self.openConnection()
+        largest = connection.execute("SELECT COALESCE(MAX(id), 0) FROM products").fetchone()[0]
+        if largest < SQLITE_MAX_INT:
+            return largest + 1
+        # Si ya se usó el entero máximo, buscar el primer hueco positivo.
+        return connection.execute(
+            """
+            SELECT MIN(id + 1) FROM (SELECT 0 AS id UNION ALL SELECT id FROM products)
+            WHERE id < ? AND id + 1 NOT IN (SELECT id FROM products)
+            """,
+            (SQLITE_MAX_INT,),
+        ).fetchone()[0]
 
     # ------------------------------------------------------------------
     # Consultas
@@ -298,8 +319,10 @@ class Database:
         params: List[object] = []
         search = filters.search.strip()
         if search:
-            where.append("(CAST(id AS TEXT) LIKE ? OR name LIKE ? COLLATE NOCASE)")
-            params.extend([f"%{search}%", f"%{search}%"])
+            # La búsqueda es literal, incluso en nombres como "Leche 3%".
+            escaped = search.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            where.append("(CAST(id AS TEXT) LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!')")
+            params.extend([f"%{escaped}%", f"%{escaped}%"])
         if filters.stock_status == "low":
             where.append("quantity > 0 AND quantity <= ?")
             params.append(low_stock_threshold)
@@ -317,26 +340,31 @@ class Database:
         return where, params
 
     def getStats(self, low_stock_threshold: int) -> InventoryStats:
-        # Calcula los totales que se ven arriba de la tabla.
-        #
-        # Es una sola consulta agregada: cantidad de productos, unidades,
-        # valor total y cuántos están con stock bajo o agotados. Lo llama
-        # `InventoryView._updateStats`.
+        # Calcula los totales y los niveles de stock del inventario completo, aunque
+        # haya filtros activos en la tabla.
         connection = self.openConnection()
-        row = connection.execute(
-            """
+        sql = """
             SELECT COUNT(*) AS product_count,
                    COALESCE(SUM(quantity), 0) AS unit_count,
                    COALESCE(SUM(price * quantity), 0) AS total_value,
                    COALESCE(SUM(CASE WHEN quantity > 0 AND quantity <= ? THEN 1 ELSE 0 END), 0) AS low_count,
                    COALESCE(SUM(CASE WHEN quantity <= 0 THEN 1 ELSE 0 END), 0) AS out_count
             FROM products
-            """,
-            (low_stock_threshold,),
-        ).fetchone()
+        """
+        try:
+            row = connection.execute(sql, (low_stock_threshold,)).fetchone()
+            unit_count = row["unit_count"]
+        except sqlite3.OperationalError as error:
+            if "integer overflow" not in str(error):
+                raise
+            # SQLite no puede sumar más de 2**63-1 unidades. Python sí.
+            unit_count = sum(r[0] for r in connection.execute("SELECT quantity FROM products"))
+            row = connection.execute(
+                sql.replace("SUM(quantity)", "0"), (low_stock_threshold,)
+            ).fetchone()
         return InventoryStats(
             product_count=int(row["product_count"]),
-            unit_count=int(row["unit_count"]),
+            unit_count=int(unit_count),
             total_value=float(row["total_value"]),
             low_stock_count=int(row["low_count"]),
             out_of_stock_count=int(row["out_count"]),
@@ -357,43 +385,32 @@ class Database:
     def importProducts(self, products: List[Product]) -> ImportResult:
         # Inserta o actualiza productos en una sola transacción.
         #
-        # Recorre la lista, consulta si el ID existe y hace INSERT o UPDATE.
+        # Actualiza por ID e inserta si no hubo coincidencias.
         # Devuelve un `ImportResult` con los conteos. Lo llama
         # `InventoryApp._importProducts`.
         result = ImportResult()
         connection = self.openConnection()
-        for product in products:
-            exists = connection.execute(
-                "SELECT 1 FROM products WHERE id = ?", (product.product_id,)
-            ).fetchone()
-            if exists:
-                connection.execute(
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for product in products:
+                params = (product.name, product.price, product.quantity, product.product_id)
+                cursor = connection.execute(
                     """
                     UPDATE products
                     SET name = ?, price = ?, quantity = ?,
                         updated_at = datetime('now', 'localtime')
                     WHERE id = ?
                     """,
-                    (
-                        product.name,
-                        product.price,
-                        product.quantity,
-                        product.product_id,
-                    ),
+                    params,
                 )
-                result.updated += 1
-            else:
-                connection.execute(
-                    "INSERT INTO products (id, name, price, quantity) VALUES (?, ?, ?, ?)",
-                    (
-                        product.product_id,
-                        product.name,
-                        product.price,
-                        product.quantity,
-                    ),
-                )
-                result.inserted += 1
-        connection.commit()
+                if cursor.rowcount:
+                    result.updated += 1
+                else:
+                    connection.execute(
+                        "INSERT INTO products (name, price, quantity, id) VALUES (?, ?, ?, ?)",
+                        params,
+                    )
+                    result.inserted += 1
         return result
 
     def createBackup(self) -> Path:
@@ -402,16 +419,33 @@ class Database:
         # Usa la API de respaldo de SQLite, que copia una base consistente
         # aunque haya escrituras pendientes en el WAL. La llaman
         # `InventoryApp.createBackup` y `InventoryApp.onClose`.
-        self.backup_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        target = self.backup_dir / f"{self.path.stem}-{stamp}.db"
-        destination = sqlite3.connect(target)
+        source = self.openConnection()
+        if source.in_transaction:
+            raise sqlite3.OperationalError("Hay cambios pendientes en la base.")
+        self.backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        with NamedTemporaryFile(
+            prefix=f"{self.path.stem}-{stamp}-", suffix=".db", dir=self.backup_dir, delete=False
+        ) as file:
+            target = Path(file.name)
         try:
-            self.openConnection().backup(destination)
-        finally:
-            destination.close()
-        backups = sorted(self.backup_dir.glob(f"{self.path.stem}-*.db"))
-        for old in backups[:-10]:
+            with closing(sqlite3.connect(target)) as destination:
+                source.backup(destination)
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+
+        # Aceptar también los nombres de versiones anteriores, sin borrar
+        # copias manuales ni interpretar caracteres de la ruta como comodines.
+        pattern = re.compile(
+            re.escape(self.path.stem) + r"-[0-9]{8}-[0-9]{6}(?:-[0-9]{6}-[a-z0-9_]+)?\.db"
+        )
+        backups = sorted(
+            path for path in self.backup_dir.iterdir()
+            if path.name != target.name and pattern.fullmatch(path.name)
+            and path.is_file() and not path.is_symlink()
+        )
+        for old in backups[:-9]:
             try:
                 old.unlink()
             except OSError:

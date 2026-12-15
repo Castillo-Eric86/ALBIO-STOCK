@@ -7,8 +7,10 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import tkinter as tk
 from datetime import datetime
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import __app_name__, __version__
@@ -24,15 +26,13 @@ from .widgets import pickFontFamily
 
 
 class Sidebar(ttk.Frame):
-    # Barra lateral: marca, navegación y firma del autor.
-    # Barra lateral con la marca y la navegación principal.
-    #
-    # La crea `InventoryApp._buildLayout`; sus botones llaman a
-    # `InventoryApp.showView` y `updateActive` resalta la sección actual.
+    # Muestra el nombre de la aplicación, los botones de navegación y la versión
+    # instalada.
 
     def __init__(self, parent: tk.Misc, app: "InventoryApp") -> None:
-        # Constructor: deja la instancia lista para usarse.
-        super().__init__(parent, style="Sidebar.TFrame", width=220)
+        # Arma la barra lateral y agrega un aviso si la aplicación está en modo de
+        # prueba.
+        super().__init__(parent, style="Sidebar.TFrame", width=200)
         self.pack_propagate(False)
         self.app = app
         translator = app.translator
@@ -66,6 +66,16 @@ class Sidebar(ttk.Frame):
         )
         self.buttons["settings"].pack(fill="x")
 
+        if app.demo:
+            ttk.Label(
+                self, text=translator.translate("app.demo"),
+                style="SidebarSubtitle.TLabel", foreground=app.theme.warning,
+            ).pack(anchor="w", padx=18)
+            ttk.Label(
+                self, text=translator.translate("app.demo_hint"),
+                style="SidebarSubtitle.TLabel", wraplength=155,
+            ).pack(anchor="w", padx=18, pady=(4, 0))
+
         bottom = ttk.Frame(self, style="Sidebar.TFrame", padding=(18, 12))
         bottom.pack(side="bottom", fill="x")
         ttk.Label(
@@ -86,29 +96,32 @@ class Sidebar(ttk.Frame):
 
 
 class InventoryApp:
-    # Aplicación principal: ventana, menú, vistas y archivos.
-    # Aplicación de escritorio de inventario.
-    #
-    # Es la dueña de la ventana, los ajustes, el traductor, el tema y la
-    # base de datos. Las vistas la reciben como `app` para acceder a todo.
+    # Administra la ventana principal, las vistas, los ajustes y la conexión con la base
+    # de datos.
 
-    def __init__(self) -> None:
-        # Arranca la app en orden: ajustes, base, tema e interfaz.
-        #
-        # Llama a `SettingsManager`, `Translator`, `getTheme`,
-        # `pickFontFamily`, `Database.initializeDatabase`, `applyTtkTheme`,
-        # `_buildMenu`, `_buildLayout`, `_bindShortcuts` y, al final,
-        # muestra la ventana con `deiconify`. La ventana se oculta con
-        # `withdraw` mientras se arma, para que no parpadee en equipos lentos.
+    def __init__(self, *, demo_dir: Path | None = None) -> None:
+        # Carga los ajustes, abre la base y prepara la ventana antes de mostrarla. En la
+        # demo usa una carpeta temporal para mantener separados los datos de prueba.
         self.root = tk.Tk()
         self.root.withdraw()
-        self.settings_manager = SettingsManager()
+        self.demo = demo_dir is not None
+        if demo_dir is None:
+            self.settings_manager = SettingsManager()
+            self.database = Database(defaultDatabasePath())
+        else:
+            self.settings_manager = SettingsManager(str(demo_dir / "settings.json"))
+            self.database = Database(demo_dir / "demo.db")
         self.settings = self.settings_manager.settings
         self.translator = Translator(self.settings.language)
         self.theme = getTheme(self.settings.theme)
         self.font_family = pickFontFamily(self.root)
-        self.database = Database(defaultDatabasePath())
-        self.database.initializeDatabase()
+        try:
+            self.database.initializeDatabase()
+        except (OSError, sqlite3.Error):
+            self.database.closeConnection()
+            self.root.destroy()
+            raise
+        self.root.report_callback_exception = self._reportError
         self.inventory_state = InventoryState()
         self.current_view = "inventory"
         self.inventory_view: InventoryView | None = None
@@ -132,6 +145,18 @@ class InventoryApp:
     # ------------------------------------------------------------------
     # Ventana y estructura
     # ------------------------------------------------------------------
+    def _reportError(self, error_type, error, traceback) -> None:
+        # Muestra los errores de archivos y de SQLite en una ventana. Deja que Tkinter
+        # informe los demás errores de programación.
+        if isinstance(error, (OSError, sqlite3.Error)):
+            messagebox.showerror(
+                self.translator.translate("common.error"),
+                self.translator.translate("files.file_error", error=error),
+                parent=self.root,
+            )
+        else:
+            tk.Tk.report_callback_exception(self.root, error_type, error, traceback)
+
     def _centerWindow(self, width: int, height: int) -> None:
         # Centra la ventana principal en la pantalla.
         #
@@ -139,8 +164,10 @@ class InventoryApp:
         # sola vez al iniciar.
         screen_width = self.root.winfo_screenwidth()
         screen_height = self.root.winfo_screenheight()
+        width = min(width, max(980, screen_width - 24))
+        height = min(height, max(620, screen_height - 100))
         x = max(0, (screen_width - width) // 2)
-        y = max(0, (screen_height - height) // 2)
+        y = max(0, (screen_height - height - 60) // 2)
         self.root.geometry(f"{width}x{height}+{x}+{y}")
 
     def _buildLayout(self) -> None:
@@ -155,12 +182,8 @@ class InventoryApp:
         self.showView(self.current_view)
 
     def showView(self, key: str) -> None:
-        # Cambia entre Inventario y Ajustes.
-        #
-        # Destruye la vista anterior (su `destroy` cancela los debounces),
-        # crea `InventoryView` o `SettingsView` y actualiza la barra lateral
-        # con `Sidebar.updateActive`. Lo llaman los botones del menú, los
-        # atajos y `_buildLayout`.
+        # Reemplaza la vista actual por la de inventario o ajustes y resalta la sección
+        # elegida en la barra lateral.
         self.current_view = key
         for child in self.content.winfo_children():
             child.destroy()
@@ -200,11 +223,8 @@ class InventoryApp:
         self._rebuild_job = self.root.after(40, self.rebuildUi)
 
     def applyTheme(self, key: str) -> None:
-        # Aplica y guarda un tema nuevo.
-        #
-        # Llama a `SettingsManager.saveSettings`, `getTheme`,
-        # `applyTtkTheme` y `_scheduleRebuild`. Lo usan `SettingsView` y el
-        # arranque de la app.
+        # Guarda el tema elegido, aplica sus colores y programa la actualización de la
+        # interfaz.
         self.settings.theme = key
         self.settings_manager.saveSettings()
         self.theme = getTheme(key)
@@ -303,17 +323,15 @@ class InventoryApp:
         self._exportProducts("json")
 
     def _importProducts(self, kind: str) -> None:
-        # Pide el archivo, confirma y guarda los productos importados.
-        #
-        # Llama a `filedialog.askopenfilename`, `readProductsFile`,
-        # `Database.importProducts` y, si la vista de inventario está
-        # abierta, `InventoryView.reloadInventory`.
+        # Lee el archivo y muestra cuántos productos se pueden importar. Tras la
+        # confirmación, crea un respaldo antes de guardar los cambios y actualizar la
+        # tabla.
         translator = self.translator
         pattern = "*.csv" if kind == "csv" else "*.json"
         path = filedialog.askopenfilename(
             parent=self.root,
             title=translator.translate("files.import_title"),
-            filetypes=[(kind.upper(), pattern), ("Todos los archivos", "*.*")],
+            filetypes=[(kind.upper(), pattern), (translator.translate("files.all"), "*.*")],
         )
         if not path:
             return
@@ -326,42 +344,47 @@ class InventoryApp:
                 parent=self.root,
             )
             return
+        title = translator.translate("files.import_title")
+        details = ""
+        if errors:
+            details = translator.translate("files.import_errors", details="\n".join(errors[:5]))
         if not products:
             messagebox.showinfo(
-                translator.translate("files.import_title"),
-                translator.translate("files.import_empty"),
-                parent=self.root,
+                title, translator.translate("files.import_empty") + details, parent=self.root
             )
             return
-        confirmed = messagebox.askyesno(
-            translator.translate("files.import_title"),
-            translator.translate("files.import_warning", file=os.path.basename(path)),
-            parent=self.root,
-            icon="warning",
+        warning = translator.translate(
+            "files.import_warning", file=os.path.basename(path), count=len(products), skipped=len(errors)
         )
-        if not confirmed:
+        if not messagebox.askyesno(title, warning + details, parent=self.root, icon="warning"):
             return
-        result = self.database.importProducts(products)
+        try:
+            self.database.createBackup()
+        except (OSError, sqlite3.Error) as error:
+            messagebox.showerror(
+                title, translator.translate("files.import_backup_failed", error=error), parent=self.root
+            )
+            return
+        try:
+            result = self.database.importProducts(products)
+        except (sqlite3.Error, OverflowError, ValueError) as error:
+            messagebox.showerror(
+                title, translator.translate("files.import_failed", error=error), parent=self.root
+            )
+            return
         message = translator.translate(
             "files.import_done",
             inserted=result.inserted,
             updated=result.updated,
-            skipped=result.skipped,
-            errors=len(errors),
+            skipped=len(errors),
         )
-        if errors:
-            message += translator.translate(
-                "files.import_errors", details="\n".join(errors[:5])
-            )
-        messagebox.showinfo(translator.translate("files.import_title"), message, parent=self.root)
+        messagebox.showinfo(title, message, parent=self.root)
         if self.inventory_view is not None:
             self.inventory_view.reloadInventory()
 
     def _exportProducts(self, kind: str) -> None:
-        # Pide el destino, confirma y escribe el inventario completo.
-        #
-        # Llama a `Database.allProducts`, `filedialog.asksaveasfilename` y
-        # `writeProductsFile`.
+        # Verifica el formato y el destino elegidos antes de exportar el inventario
+        # completo. Evita reemplazar la base o el archivo de ajustes.
         translator = self.translator
         products = self.database.allProducts()
         if not products:
@@ -377,9 +400,21 @@ class InventoryApp:
             title=translator.translate("files.export_title"),
             defaultextension=f".{kind}",
             initialfile=default_name,
-            filetypes=[(kind.upper(), f"*.{kind}"), ("Todos los archivos", "*.*")],
+            filetypes=[(kind.upper(), f"*.{kind}"), (translator.translate("files.all"), "*.*")],
         )
         if not path:
+            return
+        destination = Path(path)
+        if (
+            destination.suffix.lower() != f".{kind}"
+            or destination.resolve() == self.database.path.resolve()
+            or destination.resolve() == Path(self.settings_manager.path).resolve()
+        ):
+            messagebox.showerror(
+                translator.translate("files.export_title"),
+                translator.translate("files.export_invalid", kind=kind),
+                parent=self.root,
+            )
             return
         confirmed = messagebox.askyesno(
             translator.translate("files.export_title"),
@@ -405,21 +440,17 @@ class InventoryApp:
         )
 
     def createBackup(self, silent: bool = False) -> None:
-        # Crea un respaldo de la base y avisa el resultado.
-        #
-        # Llama a `Database.createBackup`; con `silent=True` no muestra
-        # mensajes (se usa al salir de la app). Lo llaman el menú, el botón
-        # de ajustes y `onClose`.
+        # Crea una copia de la base. Al salir, solo muestra un aviso si falla el
+        # respaldo.
         translator = self.translator
         try:
             path = self.database.createBackup()
         except Exception as error:  # noqa: BLE001 - se muestra al usuario
-            if not silent:
-                messagebox.showerror(
-                    translator.translate("files.backup_title"),
-                    translator.translate("files.file_error", error=error),
-                    parent=self.root,
-                )
+            messagebox.showerror(
+                translator.translate("files.backup_title"),
+                translator.translate("files.file_error", error=error),
+                parent=self.root,
+            )
             return
         if not silent:
             messagebox.showinfo(
@@ -440,10 +471,8 @@ class InventoryApp:
     # Salida y atajos
     # ------------------------------------------------------------------
     def onClose(self, force: bool = False) -> None:
-        # Cierra la app; puede pedir confirmación y respaldar antes.
-        #
-        # Llama a `createBackup` (si el ajuste está activo) y a
-        # `Database.closeConnection` antes de destruir la ventana.
+        # Pide confirmación si corresponde, crea el respaldo si está habilitado y cierra
+        # la conexión antes de cerrar la ventana.
         if not force and self.settings.confirm_exit:
             if not messagebox.askyesno(
                 self.translator.translate("exit.title"),
@@ -457,17 +486,14 @@ class InventoryApp:
         self.root.destroy()
 
     def _bindShortcuts(self) -> None:
-        # Enlaza los atajos globales de teclado.
-        #
-        # Ctrl+N nuevo, Ctrl+F buscar, Ctrl+I importar, Ctrl+Shift+E
-        # exportar y Ctrl+Q salir. Llama a `_shortcutNew`,
-        # `_shortcutSearch`, `importCsv`, `exportCsv` y `onClose`.
-        self.root.bind_all("<Control-n>", lambda _event: self._shortcutNew())
-        self.root.bind_all("<Control-f>", lambda _event: self._shortcutSearch())
-        self.root.bind_all("<Control-i>", lambda _event: self.importCsv())
-        self.root.bind_all("<Control-Shift-e>", lambda _event: self.exportCsv())
-        self.root.bind_all("<Control-Shift-E>", lambda _event: self.exportCsv())
-        self.root.bind_all("<Control-q>", lambda _event: self.onClose())
+        # Asocia los atajos de teclado a la ventana principal para que no se activen
+        # mientras se completa el formulario de un producto.
+        self.root.bind("<Control-n>", lambda _event: self._shortcutNew())
+        self.root.bind("<Control-f>", lambda _event: self._shortcutSearch())
+        self.root.bind("<Control-i>", lambda _event: self.importCsv())
+        self.root.bind("<Control-Shift-e>", lambda _event: self.exportCsv())
+        self.root.bind("<Control-Shift-E>", lambda _event: self.exportCsv())
+        self.root.bind("<Control-q>", lambda _event: self.onClose())
 
     def _shortcutNew(self) -> None:
         # Abre el formulario de producto desde cualquier vista.
@@ -485,8 +511,12 @@ class InventoryApp:
 
 
 def runApp() -> None:
-    # Punto de entrada: crea la app y entra en el bucle de Tk.
-    #
-    # Lo llama `main.py`.
-    app = InventoryApp()
+    # Inicia la aplicación y espera las acciones del usuario. Si no se puede abrir la
+    # base, muestra el motivo del error.
+    try:
+        app = InventoryApp()
+    except (sqlite3.Error, OSError) as error:
+        translator = Translator(SettingsManager().settings.language)
+        messagebox.showerror(__app_name__, translator.translate("files.open_failed", error=error))
+        return
     app.root.mainloop()

@@ -10,6 +10,7 @@
 # La base data.db se crea al lado de este archivo, así se puede llevar
 # en un pendrive o copiar toda la carpeta a otra PC.
 
+import math
 import os
 import sqlite3
 import tkinter as tk
@@ -66,9 +67,8 @@ def maximizeWindow(window):
 
 
 def configureStyles():
-    # Prepara los estilos de ttk. Usa el tema "clam" porque es el que
-    # permite cambiar colores en todos los sistemas; si no existe, sigue
-    # con el tema por defecto. Todo va protegido por si el Tk es viejo.
+    # Prepara los colores y las fuentes de la edición clásica. Si el tema seleccionado
+    # no está disponible, conserva el que ofrece el sistema.
     style = ttk.Style()
     try:
         style.theme_use("clam")
@@ -169,7 +169,7 @@ def readProducts():
 
 
 def addProduct(item_id, name, price, quantity):
-    # Inserta un producto y cierra la conexión pase lo que pase.
+    # Agrega un producto y cierra la conexión incluso si ocurre un error al guardarlo.
     connection = sqlite3.connect(DB_PATH)
     try:
         connection.execute(
@@ -242,6 +242,9 @@ def readForm():
     if not name:
         messagebox.showerror("Error", "El nombre no puede estar vacío.")
         return None
+    if not math.isfinite(price) or max(item_id, price, quantity) > 2**63 - 1:
+        messagebox.showerror("Error", "Revisá el ID, el precio y la cantidad. Hay valores fuera de rango.")
+        return None
     if item_id < 0 or price < 0 or quantity < 0:
         messagebox.showerror("Error", "No se permiten valores negativos.")
         return None
@@ -304,7 +307,7 @@ def onSelect(event):
 
 
 def createProduct():
-    # Botón "Nuevo producto": valida y llama a addProduct.
+    # Valida los datos, comprueba que el ID esté libre y agrega el producto a la tabla.
     data = readForm()
     if data is None:
         return
@@ -320,7 +323,8 @@ def createProduct():
 
 
 def updateSelected():
-    # Botón "Modificar": actualiza la fila seleccionada.
+    # Valida los cambios y actualiza la fila seleccionada sin repetir el ID de otro
+    # producto.
     selection = tree.selection()
     if not selection:
         messagebox.showwarning("Atención", "Seleccioná un producto de la tabla.")
@@ -340,7 +344,7 @@ def updateSelected():
 
 
 def deleteSelected():
-    # Botón "Eliminar": pide confirmación y llama a deleteProduct.
+    # Pide confirmación antes de eliminar la fila seleccionada y actualizar la tabla.
     selection = tree.selection()
     if not selection:
         messagebox.showwarning("Atención", "Seleccioná un producto de la tabla.")

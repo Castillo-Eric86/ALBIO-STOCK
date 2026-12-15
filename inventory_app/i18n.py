@@ -14,7 +14,19 @@ from typing import Dict
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "es": {
+        "inventory.search": "Buscar por nombre o ID",
+        "inventory.changed": "Otra ventana modificó o eliminó este producto. Se actualizó la lista. Revisá los datos antes de volver a intentarlo.",
+        "inventory.no_matches_title": "Sin resultados",
+        "files.import_backup_failed": "No se importó ningún producto porque falló el respaldo.\\n{error}",
+        "files.import_failed": "No se guardaron los cambios de la importación.\\n{error}",
+        "files.open_failed": "No se pudo abrir el inventario. Revisá la ruta y los permisos del archivo.\\n{error}",
+        "files.export_invalid": "Elegí un archivo .{kind} distinto de la base de datos y los ajustes.",
+        "files.all": "Todos los archivos",
+        "settings.sample_title": "Estado del inventario",
+        "settings.sample_text": "Así se ven los niveles de stock.",
         "app.subtitle": "Gestión de stock",
+        "app.demo": "Modo de prueba",
+        "app.demo_hint": "Los cambios se borran al salir.",
         "nav.inventory": "Inventario",
         "nav.settings": "Ajustes",
         "nav.version": "Versión {version}",
@@ -43,7 +55,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "common.showing": "Mostrando {first}–{last} de {total}",
         "common.refresh": "Actualizar",
         "inventory.title": "Inventario",
-        "inventory.subtitle": "Administrá productos, precios y existencias.",
+        "inventory.subtitle": "Productos, precios y existencias",
         "inventory.new_product": "Nuevo producto",
         "inventory.edit_product": "Editar producto",
         "inventory.deleteProduct": "Eliminar producto",
@@ -51,7 +63,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "inventory.stock_all": "Todos",
         "inventory.stock_low": "Stock bajo",
         "inventory.stock_out": "Sin stock",
-        "inventory.stock_ok": "Con stock",
+        "inventory.stock_ok": "Disponible",
         "inventory.price_from": "Precio mín.",
         "inventory.price_to": "Precio máx.",
         "inventory.clear_filters": "Limpiar filtros",
@@ -61,12 +73,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "inventory.column_quantity": "Cantidad",
         "inventory.column_value": "Valor",
         "inventory.column_status": "Estado",
-        "inventory.status_low": "Bajo",
+        "inventory.status_low": "Stock bajo",
         "inventory.status_out": "Sin stock",
-        "inventory.status_ok": "OK",
+        "inventory.status_ok": "Disponible",
         "inventory.empty_title": "No hay productos todavía",
         "inventory.empty_hint": "Agregá el primero con el botón «Nuevo producto».",
-        "inventory.no_matches": "Ningún producto coincide con los filtros.",
+        "inventory.no_matches": "Probá con otro nombre o limpiá los filtros.",
         "inventory.stat_products": "Productos",
         "inventory.stat_units": "Unidades",
         "inventory.stat_value": "Valor total",
@@ -84,22 +96,23 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "product.price": "Precio",
         "product.quantity": "Cantidad",
         "product.id_hint": "Se sugiere el próximo ID libre.",
-        "product.error_id": "El ID tiene que ser un número entero mayor o igual a 0.",
+        "product.edit_hint": "Podés usar coma o punto para los decimales.",
+        "product.error_id": "Ingresá un ID entero entre 0 y 9223372036854775807.",
         "product.error_id_taken": "Ya existe otro producto con ese ID.",
-        "product.error_name": "El nombre no puede quedar vacío.",
-        "product.error_price": "El precio tiene que ser un número mayor o igual a 0.",
-        "product.error_quantity": "La cantidad tiene que ser un número entero mayor o igual a 0.",
+        "product.error_name": "Ingresá un nombre válido.",
+        "product.error_price": "Ingresá un precio válido mayor o igual a cero.",
+        "product.error_quantity": "Ingresá una cantidad entera entre 0 y 9223372036854775807.",
         "settings.title": "Ajustes",
         "settings.subtitle": "Personalizá la apariencia y el comportamiento de la aplicación.",
         "settings.appearance": "Apariencia",
         "settings.theme": "Tema",
         "settings.theme_hint": "Se aplica al instante y se guarda solo.",
-        "settings.preview": "Vista previa",
-        "settings.preview_text": "Texto principal",
-        "settings.preview_muted": "Texto suave",
+        "settings.preview": "Fondo",
+        "settings.preview_text": "Texto",
+        "settings.preview_muted": "Secundario",
         "settings.preview_accent": "Acento",
-        "settings.preview_low": "Stock bajo",
-        "settings.preview_out": "Sin stock",
+        "settings.preview_low": "Bajo",
+        "settings.preview_out": "Agotado",
         "settings.language": "Idioma",
         "settings.language_hint": "El idioma se aplica al instante.",
         "settings.inventory": "Inventario",
@@ -132,9 +145,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "files.backup": "Crear respaldo",
         "files.exit": "Salir",
         "files.import_title": "Importar productos",
-        "files.import_warning": "Vas a importar productos desde «{file}».\n\nLos productos con un ID ya existente se actualizan con los datos del archivo.\n¿Querés continuar?",
+        "files.import_warning": "¿Querés importar {count} productos de «{file}»?\\nSe omitirán {skipped} filas.\\n\\nSe creará un respaldo antes de actualizar los productos que tengan el mismo ID.",
         "files.import_empty": "El archivo no contiene productos válidos para importar.",
-        "files.import_done": "Importación terminada.\n\nNuevos: {inserted}\nActualizados: {updated}\nOmitidos: {skipped}\nErrores: {errors}",
+        "files.import_done": "Importación terminada.\\n\\nNuevos: {inserted}\\nActualizados: {updated}\\nOmitidos: {skipped}",
         "files.import_errors": "\n\nPrimeros errores:\n{details}",
         "files.import_invalid": "No se pudo leer el archivo:\n{error}",
         "files.export_title": "Exportar productos",
@@ -161,7 +174,19 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "language.en": "English",
     },
     "en": {
+        "inventory.search": "Search by name or ID",
+        "inventory.changed": "Another window changed or deleted this product. The list was refreshed. Check the data before trying again.",
+        "inventory.no_matches_title": "No results",
+        "files.import_backup_failed": "No products were imported because the backup failed.\\n{error}",
+        "files.import_failed": "No changes from the import were saved.\\n{error}",
+        "files.open_failed": "Cannot open the inventory. Check the file path and permissions.\\n{error}",
+        "files.export_invalid": "Choose a .{kind} file other than the database or settings file.",
+        "files.all": "All files",
+        "settings.sample_title": "Inventory status",
+        "settings.sample_text": "Stock levels in this theme.",
         "app.subtitle": "Stock management",
+        "app.demo": "Demo mode",
+        "app.demo_hint": "Changes are discarded on exit.",
         "nav.inventory": "Inventory",
         "nav.settings": "Settings",
         "nav.version": "Version {version}",
@@ -190,7 +215,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "common.showing": "Showing {first}–{last} of {total}",
         "common.refresh": "Refresh",
         "inventory.title": "Inventory",
-        "inventory.subtitle": "Manage products, prices and stock.",
+        "inventory.subtitle": "Products, prices and stock",
         "inventory.new_product": "New product",
         "inventory.edit_product": "Edit product",
         "inventory.deleteProduct": "Delete product",
@@ -208,12 +233,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "inventory.column_quantity": "Quantity",
         "inventory.column_value": "Value",
         "inventory.column_status": "Status",
-        "inventory.status_low": "Low",
+        "inventory.status_low": "Low stock",
         "inventory.status_out": "Out",
-        "inventory.status_ok": "OK",
+        "inventory.status_ok": "In stock",
         "inventory.empty_title": "No products yet",
         "inventory.empty_hint": "Add the first one with the «New product» button.",
-        "inventory.no_matches": "No product matches the filters.",
+        "inventory.no_matches": "Try another name or clear the filters.",
         "inventory.stat_products": "Products",
         "inventory.stat_units": "Units",
         "inventory.stat_value": "Total value",
@@ -231,22 +256,23 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "product.price": "Price",
         "product.quantity": "Quantity",
         "product.id_hint": "The next free ID is suggested.",
-        "product.error_id": "The ID must be a whole number greater than or equal to 0.",
+        "product.edit_hint": "Use a comma or a period for decimals.",
+        "product.error_id": "Enter an integer ID from 0 to 9223372036854775807.",
         "product.error_id_taken": "Another product already uses that ID.",
-        "product.error_name": "The name cannot be empty.",
-        "product.error_price": "The price must be a number greater than or equal to 0.",
-        "product.error_quantity": "The quantity must be a whole number greater than or equal to 0.",
+        "product.error_name": "Enter a valid name.",
+        "product.error_price": "Enter a valid price greater than or equal to zero.",
+        "product.error_quantity": "Enter a whole quantity from 0 to 9223372036854775807.",
         "settings.title": "Settings",
         "settings.subtitle": "Customize the look and behavior of the application.",
         "settings.appearance": "Appearance",
         "settings.theme": "Theme",
         "settings.theme_hint": "Applied instantly and saved automatically.",
-        "settings.preview": "Preview",
-        "settings.preview_text": "Main text",
-        "settings.preview_muted": "Muted text",
+        "settings.preview": "Base",
+        "settings.preview_text": "Text",
+        "settings.preview_muted": "Secondary",
         "settings.preview_accent": "Accent",
-        "settings.preview_low": "Low stock",
-        "settings.preview_out": "Out of stock",
+        "settings.preview_low": "Low",
+        "settings.preview_out": "Out",
         "settings.language": "Language",
         "settings.language_hint": "The language is applied instantly.",
         "settings.inventory": "Inventory",
@@ -279,9 +305,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "files.backup": "Create backup",
         "files.exit": "Exit",
         "files.import_title": "Import products",
-        "files.import_warning": "You are about to import products from «{file}».\n\nProducts with an existing ID will be updated with the file data.\nDo you want to continue?",
+        "files.import_warning": "Import {count} products from «{file}»?\\nRows to skip: {skipped}.\\n\\nA backup will be created before updating products with matching IDs.",
         "files.import_empty": "The file does not contain valid products to import.",
-        "files.import_done": "Import finished.\n\nNew: {inserted}\nUpdated: {updated}\nSkipped: {skipped}\nErrors: {errors}",
+        "files.import_done": "Import complete.\\n\\nNew: {inserted}\\nUpdated: {updated}\\nSkipped: {skipped}",
         "files.import_errors": "\n\nFirst errors:\n{details}",
         "files.import_invalid": "The file could not be read:\n{error}",
         "files.export_title": "Export products",
@@ -311,15 +337,11 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
 
 class Translator:
-    # Traduce textos y da formato a números según el idioma.
-    # Resuelve textos y formatos según el idioma activo.
-    #
-    # Lo crea `InventoryApp` y lo usan todas las vistas y diálogos:
-    # `translate` para los textos, `formatMoney` y `formatNumber` para
-    # mostrar precios y cantidades con el formato de cada idioma.
+    # Traduce los textos de la interfaz y adapta el formato de los importes y las
+    # cantidades al idioma elegido.
 
     def __init__(self, language: str = "es") -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Selecciona el idioma inicial. Si no está disponible, usa español.
         self.language = language if language in TRANSLATIONS else "es"
 
     def setLanguage(self, language: str) -> None:
@@ -329,12 +351,8 @@ class Translator:
         self.language = language if language in TRANSLATIONS else "es"
 
     def translate(self, key: str, **values: object) -> str:
-        # Devuelve el texto traducido, interpolando valores si hacen falta.
-        #
-        # Busca `key` en el diccionario del idioma actual; si no está, cae al
-        # español y, en última instancia, devuelve la propia clave. Si recibe
-        # valores, los reemplaza con `str.format` (por ejemplo `{count}`).
-        # La usan todas las vistas para no dejar texto hardcodeado.
+        # Busca la traducción e incorpora los datos variables del mensaje. Si falta el
+        # texto, busca la versión en español y, como último recurso, muestra la clave.
         text = TRANSLATIONS.get(self.language, {}).get(key)
         if text is None:
             text = TRANSLATIONS["es"].get(key, key)
@@ -346,9 +364,8 @@ class Translator:
         return text
 
     def formatMoney(self, amount: float) -> str:
-        # Formatea un importe: $ 1.234,56 en español; $1,234.56 en inglés.
-        #
-        # Lo usan `InventoryView._fillTable`, `_updateStats` y los diálogos.
+        # Muestra el importe con dos decimales y los separadores del idioma elegido. Por
+        # ejemplo, $ 1.234,56 en español y $1,234.56 en inglés.
         if self.language == "es":
             formatted = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
             return f"$ {formatted}"

@@ -42,10 +42,8 @@ def pickFontFamily(root: tk.Misc) -> str:
 
 
 def centerWindow(window: tk.Misc, parent: tk.Misc | None = None) -> None:
-    # Centra una ventana sobre su padre (o sobre la pantalla).
-    #
-    # Llama a `update_idletasks` primero para que Tk sepa el tamaño real.
-    # La usa `ProductDialog` y la ventana principal.
+    # Ubica el formulario sobre la ventana principal o lo centra en la pantalla cuando
+    # se abre de manera independiente.
     window.update_idletasks()
     width = window.winfo_width()
     height = window.winfo_height()
@@ -60,10 +58,8 @@ def centerWindow(window: tk.Misc, parent: tk.Misc | None = None) -> None:
 
 
 def openPath(path: str | os.PathLike[str]) -> None:
-    # Abre una carpeta en el explorador del sistema operativo.
-    #
-    # Usa `os.startfile` en Windows, `open` en macOS y `xdg-open` en Linux.
-    # La llama `SettingsView` para mostrar dónde vive la base.
+    # Abre un archivo o una carpeta con el programa que usa el sistema operativo para
+    # ese tipo de contenido.
     target = str(path)
     if sys.platform.startswith("win"):
         os.startfile(target)  # type: ignore[attr-defined]
@@ -74,13 +70,10 @@ def openPath(path: str | os.PathLike[str]) -> None:
 
 
 class StatChip(ttk.Frame):
-    # Tarjeta chica con un número y una etiqueta.
-    # Tarjeta chica con un número grande y una etiqueta.
-    #
-    # La usa `InventoryView` para los totales de arriba de la tabla.
+    # Muestra uno de los totales del inventario junto con su descripción.
 
     def __init__(self, parent: tk.Misc, label: str, value: str = "0") -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Crea las etiquetas para el valor inicial y el nombre del indicador.
         super().__init__(parent, style="Card.TFrame", padding=(14, 8))
         self.value_label = ttk.Label(self, text=value, style="StatValue.TLabel")
         self.value_label.pack(anchor="w")
@@ -94,27 +87,23 @@ class StatChip(ttk.Frame):
         self.value_label.configure(text=value)
 
     def setLabel(self, label: str) -> None:
-        # Actualiza el texto de la etiqueta.
-        #
-        # Llama a `ttk.Label.configure`. Hoy no lo usa nadie, pero queda
-        # para poder traducir las tarjetas sin recrearlas.
+        # Cambia la descripción del indicador sin volver a crear la tarjeta.
         self.label.configure(text=label)
 
 
 class ThemePreview(ttk.Frame):
-    # Muestra los colores del tema con ejemplos.
-    # Muestra los colores del tema actual con texto y badges de ejemplo.
-    #
-    # Lo crea `SettingsView` cada vez que se abre la pestaña de ajustes.
+    # Muestra cómo se ven los textos y los estados de stock con los colores del tema
+    # actual.
 
     def __init__(
-        # Constructor: deja la instancia lista para usarse.
         self,
         parent: tk.Misc,
         theme: Theme,
         translator: Translator,
         font_family: str,
     ) -> None:
+        # Prepara la vista previa con el tema, el idioma y la tipografía de la
+        # aplicación.
         super().__init__(parent, style="Card.TFrame")
         self.theme = theme
         self.translator = translator
@@ -122,10 +111,8 @@ class ThemePreview(ttk.Frame):
         self._buildInterface()
 
     def _buildInterface(self) -> None:
-        # Dibuja las muestras de color, el texto y los badges.
-        #
-        # Llama a `Translator.translate` para los textos y a `blendColors`
-        # para los fondos suaves de "Stock bajo" y "Sin stock".
+        # Dibuja las muestras de color y los ejemplos de texto para cada estado del
+        # stock.
         theme = self.theme
         translator = self.translator
         family = self.font_family
@@ -140,9 +127,10 @@ class ThemePreview(ttk.Frame):
         ]
         swatch_row = tk.Frame(self, bg=theme.surface)
         swatch_row.pack(fill="x")
-        for key, color in swatches:
+        for index, (key, color) in enumerate(swatches):
             item = tk.Frame(swatch_row, bg=theme.surface)
-            item.pack(side="left", padx=(0, 10))
+            swatch_row.columnconfigure(index, weight=1)
+            item.grid(row=0, column=index, sticky="ew")
             canvas = tk.Canvas(
                 item,
                 width=38,
@@ -169,14 +157,14 @@ class ThemePreview(ttk.Frame):
         sample.pack(fill="x", pady=(10, 0))
         tk.Label(
             sample,
-            text=translator.translate("settings.preview_text"),
+            text=translator.translate("settings.sample_title"),
             bg=theme.surface,
             fg=theme.text,
             font=(family, 10, "bold"),
         ).pack(anchor="w", padx=10, pady=(8, 0))
         tk.Label(
             sample,
-            text=translator.translate("settings.preview_muted"),
+            text=translator.translate("settings.sample_text"),
             bg=theme.surface,
             fg=theme.text_muted,
             font=(family, 9),
@@ -210,14 +198,12 @@ class ThemePreview(ttk.Frame):
 
 
 class ScrollableFrame(ttk.Frame):
-    # Frame con scroll vertical.
-    # Frame con scroll vertical para contenido que puede no entrar.
-    #
-    # Lo usa `SettingsView` cuando la ventana es chica. Adentro tiene un
-    # `tk.Canvas` con un frame real y una barra de scroll de ttk.
+    # Permite desplazarse en sentido vertical cuando el contenido supera la altura
+    # disponible.
 
     def __init__(self, parent: tk.Misc, background: str) -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Prepara el área visible, el contenedor de los controles y la barra de
+        # desplazamiento.
         super().__init__(parent)
         self.canvas = tk.Canvas(self, highlightthickness=0, bd=0, bg=background)
         self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
@@ -227,7 +213,7 @@ class ScrollableFrame(ttk.Frame):
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
 
-        # `inner` es el frame de verdad; el canvas sólo lo muestra.
+        # El contenedor interno reúne los controles que se muestran en el área visible.
         self.inner = ttk.Frame(self.canvas)
         self._window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         # Cuando cambia el tamaño de cualquiera de los dos, se recalcula.
@@ -238,7 +224,7 @@ class ScrollableFrame(ttk.Frame):
         self.canvas.bind("<Leave>", self._unbindMouseWheel)
 
     def _onInnerConfigure(self, _event: tk.Event) -> None:
-        # Actualiza la zona scrolleable cuando crece el contenido.
+        # Ajusta el área de desplazamiento cuando cambia el tamaño del contenido.
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
     def _onCanvasConfigure(self, event: tk.Event) -> None:
@@ -246,13 +232,15 @@ class ScrollableFrame(ttk.Frame):
         self.canvas.itemconfigure(self._window, width=event.width)
 
     def _bindMouseWheel(self, _event: tk.Event) -> None:
-        # Engancha la rueda del mouse (Windows/macOS y Linux).
+        # Activa el desplazamiento con la rueda del mouse cuando el puntero entra en el
+        # área de ajustes.
         self.canvas.bind_all("<MouseWheel>", self._onMouseWheel)
         self.canvas.bind_all("<Button-4>", self._onMouseWheelLinux)
         self.canvas.bind_all("<Button-5>", self._onMouseWheelLinux)
 
     def _unbindMouseWheel(self, _event: tk.Event) -> None:
-        # Suelta la rueda del mouse al salir del frame.
+        # Desactiva el desplazamiento con la rueda del mouse cuando el puntero sale del
+        # área de ajustes.
         self.canvas.unbind_all("<MouseWheel>")
         self.canvas.unbind_all("<Button-4>")
         self.canvas.unbind_all("<Button-5>")
@@ -263,6 +251,7 @@ class ScrollableFrame(ttk.Frame):
         self.canvas.yview_scroll(delta, "units")
 
     def _onMouseWheelLinux(self, event: tk.Event) -> None:
-        # Igual que `_onMouseWheel`, pero para los botones 4/5 de X11.
+        # Interpreta los botones 4 y 5 de X11 como movimientos de la rueda del mouse
+        # hacia arriba y hacia abajo.
         delta = -1 if event.num == 4 else 1
         self.canvas.yview_scroll(delta, "units")

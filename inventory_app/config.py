@@ -11,6 +11,7 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .files import atomicTextFile
 from .themes import DEFAULT_THEME, THEMES
 
 APP_DIR_NAME = "ALBIOSTOCK"
@@ -54,11 +55,7 @@ def getLicensePath() -> str | None:
 
 @dataclass
 class AppSettings:
-    # Ajustes de la app con valores por defecto.
-    # Ajustes de la aplicación con valores por defecto razonables.
-    #
-    # Los leen y escriben `SettingsManager` y los usan `InventoryApp`,
-    # `InventoryView` (filas por página, umbral de stock) y `SettingsView`.
+    # Agrupa las preferencias de la aplicación y sus valores iniciales.
 
     theme: str = DEFAULT_THEME
     language: str = "es"
@@ -69,33 +66,27 @@ class AppSettings:
 
 
 class SettingsManager:
-    # Lee, valida y guarda los ajustes en un JSON.
-    # Carga, valida y guarda los ajustes en disco.
-    #
-    # Lo crea `InventoryApp.__init__`. Cada cambio de la vista de ajustes
-    # llama a `saveSettings`, así todo queda guardado al instante.
+    # Lee, valida y guarda las preferencias del usuario en un archivo JSON.
 
     def __init__(self, path: str | None = None) -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Elige la ruta del archivo de configuración y carga los ajustes guardados.
         self.path = path or os.path.join(getConfigDir(), "settings.json")
         self.settings = self.loadSettings()
 
     def loadSettings(self) -> AppSettings:
-        # Lee el archivo de ajustes y descarta valores inválidos.
-        #
-        # Si el JSON no existe, está roto o trae valores raros, cae en los
-        # valores por defecto. Usa `_clampValue` para los números.
+        # Lee las preferencias del archivo JSON. Si falta un dato o tiene un formato
+        # inválido, usa el valor predeterminado de esa opción.
         defaults = AppSettings()
         try:
             with open(self.path, "r", encoding="utf-8") as file:
                 raw = json.load(file)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return defaults
         if not isinstance(raw, dict):
             return defaults
 
         theme = raw.get("theme", defaults.theme)
-        if theme not in THEMES:
+        if not isinstance(theme, str) or theme not in THEMES:
             theme = defaults.theme
         language = raw.get("language", defaults.language)
         if language not in LANGUAGES:
@@ -110,18 +101,16 @@ class SettingsManager:
             low_stock_threshold=_clampValue(
                 raw.get("low_stock_threshold"), 0, 999, defaults.low_stock_threshold
             ),
-            confirm_exit=bool(raw.get("confirm_exit", defaults.confirm_exit)),
-            backup_on_exit=bool(raw.get("backup_on_exit", defaults.backup_on_exit)),
+            confirm_exit=_readBool(raw.get("confirm_exit"), defaults.confirm_exit),
+            backup_on_exit=_readBool(raw.get("backup_on_exit"), defaults.backup_on_exit),
         )
 
     def saveSettings(self) -> None:
-        # Escribe los ajustes actuales en disco.
-        #
-        # Crea la carpeta si no existe y vuelca `self.settings` como JSON
-        # legible. La llaman `InventoryApp.applyTheme`, `setLanguage`,
-        # `restoreDefaults` y cada acción de `SettingsView`.
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        with open(self.path, "w", encoding="utf-8") as file:
+        # Crea la carpeta de configuración si hace falta y reemplaza el archivo de
+        # ajustes una vez que termina de escribir el nuevo.
+        path = Path(self.path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with atomicTextFile(path) as file:
             json.dump(asdict(self.settings), file, indent=2, ensure_ascii=False)
 
     def resetSettings(self) -> AppSettings:
@@ -134,12 +123,18 @@ class SettingsManager:
         return self.settings
 
 
+def _readBool(value: object, default: bool) -> bool:
+    # Acepta únicamente valores booleanos. Si recibe texto u otro tipo de dato, devuelve
+    # el valor predeterminado.
+    return value if isinstance(value, bool) else default
+
+
 def _clampValue(value: object, minimum: int, maximum: int, default: int) -> int:
     # Convierte un valor a entero y lo deja dentro del rango permitido.
     #
     # Si no se puede convertir devuelve `default`. Lo usa `loadSettings`.
     try:
         number = int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
     return max(minimum, min(maximum, number))

@@ -12,34 +12,31 @@ import sqlite3
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from ..database import ProductChangedError
 from ..dialogs import ProductDialog
-from ..models import InventoryFilters, Product, STOCK_LOW, STOCK_OUT
+from ..models import InventoryFilters, Product, STOCK_LOW, STOCK_OUT, parsePrice
 from ..themes import blendColors
 from ..widgets import StatChip
 
-# Orden fijo de los filtros de stock: coincide con las opciones del combo.
+# Los filtros de stock siguen el orden de las opciones de la lista desplegable.
 STOCK_KEYS = ("all", "low", "out", "ok")
 
 
 class InventoryView(ttk.Frame):
-    # Vista principal: tabla, filtros y acciones.
-    # Tabla de productos con búsqueda, filtros, paginación y totales.
-    #
-    # Guarda el estado compartido en `app.inventory_state`, así al cambiar
-    # de tema o idioma (la app se redibuja) no se pierde la búsqueda ni la
-    # página en la que estaba el usuario.
+    # Muestra los productos, los filtros y los totales. Comparte el estado con la
+    # aplicación para conservar la búsqueda y la página al cambiar de vista.
 
     COLUMNS = ("id", "name", "price", "quantity", "value", "status")
 
     def __init__(self, parent: tk.Misc, app) -> None:
-        # Constructor: deja la instancia lista para usarse.
+        # Prepara los controles de la pantalla y carga la página actual del inventario.
         super().__init__(parent, style="Content.TFrame", padding=(24, 20))
         self.app = app
         self.translator = app.translator
         self.theme = app.theme
         self.database = app.database
         self.state = app.inventory_state
-        # Trabajos pendientes de los debounces (búsqueda y precio).
+        # Identificadores de las consultas pendientes por búsqueda y precio.
         self._search_job: str | None = None
         self._price_job: str | None = None
         # Página actual en memoria: evita consultar la base para editar.
@@ -51,11 +48,8 @@ class InventoryView(ttk.Frame):
         self.reloadInventory()
 
     def destroy(self) -> None:
-        # Cancela los trabajos pendientes antes de destruir la vista.
-        #
-        # Lo llama Tk cuando la app cambia de tema o idioma y redibuja.
-        # Sin esto, un debounce podría dispararse sobre widgets que ya no
-        # existen y tirar un error de Tcl.
+        # Cancela las búsquedas y los filtros pendientes antes de cerrar la vista. Así
+        # se evita que una tarea intente actualizar controles que ya no existen.
         for job in (self._search_job, self._price_job):
             if job is not None:
                 try:
@@ -68,11 +62,8 @@ class InventoryView(ttk.Frame):
     # Construcción de la interfaz
     # ------------------------------------------------------------------
     def _buildInterface(self) -> None:
-        # Arma encabezado, totales, filtros, tabla y paginación.
-        #
-        # Es la parte más pesada de la vista pero se ejecuta una sola vez
-        # por render. Usa `Translator.translate` para todos los textos y
-        # `StatChip` para los totales. Al final llama a `_onSelectionChanged`.
+        # Arma el encabezado, los totales, los filtros, la tabla y los botones para
+        # recorrer las páginas.
         translator = self.translator
 
         # Encabezado con título y acciones principales.
@@ -105,7 +96,7 @@ class InventoryView(ttk.Frame):
         self.delete_button.pack(side="left", padx=(0, 8))
         ttk.Button(
             actions,
-            text="↻",
+            text="↻  " + translator.translate("common.refresh"),
             style="Ghost.TButton",
             command=self.reloadInventory,
         ).pack(side="left")
@@ -114,73 +105,59 @@ class InventoryView(ttk.Frame):
         stats_row = ttk.Frame(self, style="Content.TFrame")
         stats_row.grid(row=1, column=0, sticky="ew", pady=(16, 12))
         self.stat_products = StatChip(stats_row, translator.translate("inventory.stat_products"))
-        self.stat_products.pack(side="left", padx=(0, 8))
         self.stat_units = StatChip(stats_row, translator.translate("inventory.stat_units"))
-        self.stat_units.pack(side="left", padx=(0, 8))
         self.stat_value = StatChip(stats_row, translator.translate("inventory.stat_value"))
-        self.stat_value.pack(side="left", padx=(0, 8))
         self.stat_low = StatChip(stats_row, translator.translate("inventory.stat_low"))
-        self.stat_low.pack(side="left", padx=(0, 8))
         self.stat_out = StatChip(stats_row, translator.translate("inventory.stat_out"))
-        self.stat_out.pack(side="left")
+        self.stat_low.value_label.configure(foreground=self.theme.warning)
+        self.stat_out.value_label.configure(foreground=self.theme.danger)
+        stats = (self.stat_products, self.stat_units, self.stat_value, self.stat_low, self.stat_out)
+        for index, chip in enumerate(stats):
+            stats_row.columnconfigure(index, weight=1)
+            chip.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 10, 0))
 
-        # Filtros: búsqueda angosta, estado, rango de precio y limpiar.
+        # Cada campo tiene su etiqueta arriba. El buscador absorbe el ancho
+        # disponible sin desplazar el último filtro fuera de la ventana.
         filters = ttk.Frame(self, style="Content.TFrame")
-        filters.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        filters.grid(row=2, column=0, sticky="ew", pady=(0, 14))
+        filters.columnconfigure(0, weight=3)
+        for index, key in enumerate(("search", "stock_filter", "price_from", "price_to")):
+            if index:
+                filters.columnconfigure(index, weight=1)
+            ttk.Label(
+                filters, text=translator.translate("inventory." + key), style="Muted.TLabel"
+            ).grid(row=0, column=index, sticky="w", pady=(0, 4))
 
-        search_box = ttk.Frame(filters, style="Content.TFrame")
-        search_box.pack(side="left")
-        ttk.Label(search_box, text="⌕", style="Muted.TLabel").pack(side="left", padx=(0, 4))
         self.search_var = tk.StringVar(value=self.state.search)
-        self.search_entry = ttk.Entry(search_box, textvariable=self.search_var, width=26)
-        self.search_entry.pack(side="left")
+        self.search_entry = ttk.Entry(filters, textvariable=self.search_var, width=14)
+        self.search_entry.grid(row=1, column=0, sticky="ew", padx=(0, 12))
         self.search_var.trace_add("write", self._onSearchChanged)
 
-        ttk.Label(filters, text=translator.translate("inventory.stock_filter")).pack(
-            side="left", padx=(16, 4)
-        )
         self.stock_combo = ttk.Combobox(
             filters,
             state="readonly",
             width=12,
-            values=[
-                translator.translate("inventory.stock_all"),
-                translator.translate("inventory.stock_low"),
-                translator.translate("inventory.stock_out"),
-                translator.translate("inventory.stock_ok"),
-            ],
+            values=[translator.translate("inventory.stock_" + key) for key in STOCK_KEYS],
         )
         self.stock_combo.current(STOCK_KEYS.index(self.state.stock_status))
-        self.stock_combo.pack(side="left")
+        self.stock_combo.grid(row=1, column=1, sticky="ew", padx=(0, 12))
         self.stock_combo.bind("<<ComboboxSelected>>", self._onStockChanged)
 
-        ttk.Label(filters, text=translator.translate("inventory.price_from")).pack(
-            side="left", padx=(16, 4)
-        )
-        self.price_min_var = tk.StringVar(
-            value=_plainOptional(self.state.price_min)
-        )
+        self.price_min_var = tk.StringVar(value=_plainOptional(self.state.price_min))
+        self.price_max_var = tk.StringVar(value=_plainOptional(self.state.price_max))
         self.price_min_entry = ttk.Entry(filters, textvariable=self.price_min_var, width=8)
-        self.price_min_entry.pack(side="left")
-        ttk.Label(filters, text=translator.translate("inventory.price_to")).pack(
-            side="left", padx=(8, 4)
-        )
-        self.price_max_var = tk.StringVar(
-            value=_plainOptional(self.state.price_max)
-        )
         self.price_max_entry = ttk.Entry(filters, textvariable=self.price_max_var, width=8)
-        self.price_max_entry.pack(side="left")
+        self.price_min_entry.grid(row=1, column=2, sticky="ew", padx=(0, 12))
+        self.price_max_entry.grid(row=1, column=3, sticky="ew", padx=(0, 12))
         self.price_min_var.trace_add("write", self._onPriceChanged)
         self.price_max_var.trace_add("write", self._onPriceChanged)
-
         ttk.Button(
             filters,
             text=translator.translate("inventory.clear_filters"),
-            style="Ghost.TButton",
             command=self.clearFilters,
-        ).pack(side="left", padx=(10, 0))
+        ).grid(row=1, column=4, sticky="ew")
 
-        # Tabla con scrollbars.
+        # Tabla con barras de desplazamiento.
         table_box = ttk.Frame(self, style="Card.TFrame")
         table_box.grid(row=3, column=0, sticky="nsew")
         table_box.rowconfigure(0, weight=1)
@@ -202,12 +179,13 @@ class InventoryView(ttk.Frame):
         }
         widths = {"id": 70, "name": 280, "price": 120, "quantity": 100, "value": 130, "status": 110}
         for column in self.COLUMNS:
+            anchor = "w" if column == "name" else ("center" if column in ("id", "status") else "e")
             self.tree.heading(
                 column,
+                anchor=anchor,
                 text=headings[column],
                 command=lambda col=column: self._sortBy(col),
             )
-            anchor = "w" if column == "name" else ("center" if column in ("id", "status") else "e")
             self.tree.column(
                 column,
                 width=widths[column],
@@ -219,12 +197,12 @@ class InventoryView(ttk.Frame):
         self.tree.tag_configure("odd", background=self.theme.surface_alt, foreground=self.theme.text)
         self.tree.tag_configure(
             "low",
-            background=blendColors(self.theme.surface, self.theme.warning, 0.20),
+            background=blendColors(self.theme.surface, self.theme.warning, 0.14),
             foreground=self.theme.text,
         )
         self.tree.tag_configure(
             "out",
-            background=blendColors(self.theme.surface, self.theme.danger, 0.20),
+            background=blendColors(self.theme.surface, self.theme.danger, 0.14),
             foreground=self.theme.text,
         )
 
@@ -365,7 +343,8 @@ class InventoryView(ttk.Frame):
                 or self.state.price_min is not None
                 or self.state.price_max is not None
             )
-            self.empty_label.configure(text=self.translator.translate("inventory.empty_title"))
+            title = "inventory.no_matches_title" if has_filters else "inventory.empty_title"
+            self.empty_label.configure(text=self.translator.translate(title))
             self.empty_hint.configure(
                 text=self.translator.translate(
                     "inventory.no_matches" if has_filters else "inventory.empty_hint"
@@ -375,10 +354,8 @@ class InventoryView(ttk.Frame):
             self.empty_hint.place(relx=0.5, rely=0.55, anchor="center")
 
     def _updateStats(self) -> None:
-        # Actualiza los chips de totales.
-        #
-        # Llama a `Database.getStats` y formatea cada número con
-        # `Translator.formatNumber` o `formatMoney`.
+        # Actualiza las tarjetas con los totales del inventario y aplica el formato
+        # numérico del idioma elegido.
         stats = self.database.getStats(self.app.settings.low_stock_threshold)
         self.stat_products.setValue(self.translator.formatNumber(stats.product_count))
         self.stat_units.setValue(self.translator.formatNumber(stats.unit_count))
@@ -387,10 +364,8 @@ class InventoryView(ttk.Frame):
         self.stat_out.setValue(self.translator.formatNumber(stats.out_of_stock_count))
 
     def _updatePagination(self, total: int, total_pages: int, visible: int) -> None:
-        # Redibuja el pie de la tabla y habilita o deshabilita las flechas.
-        #
-        # Usa `Translator.translate` para los textos y `ttk.Button.state`
-        # para apagar "Anterior" en la primera página y "Siguiente" en la última.
+        # Muestra qué productos se ven en la página actual y desactiva los botones de
+        # navegación cuando se llega a un extremo.
         if total == 0:
             first = last = 0
         else:
@@ -433,11 +408,8 @@ class InventoryView(ttk.Frame):
     # Filtros y orden
     # ------------------------------------------------------------------
     def _onSearchChanged(self, *_args: object) -> None:
-        # Reacciona a cada tecla del buscador con un debounce de 250 ms.
-        #
-        # Guarda el texto en el estado y programa `reloadInventory`; si el
-        # usuario sigue escribiendo, cancela el trabajo anterior con
-        # `after_cancel`. Así no se consulta la base en cada letra.
+        # Guarda la búsqueda y espera 250 milisegundos desde la última tecla antes de
+        # consultar la base. Así evita repetir la consulta mientras el usuario escribe.
         self.state.search = self.search_var.get()
         self.state.page = 1
         if self._search_job is not None:
@@ -445,19 +417,16 @@ class InventoryView(ttk.Frame):
         self._search_job = self.after(250, self.reloadInventory)
 
     def _onStockChanged(self, _event: tk.Event) -> None:
-        # Aplica el filtro de stock elegido y vuelve a la página 1.
-        #
-        # Traduce la posición del combo con `STOCK_KEYS` y llama a
-        # `reloadInventory`.
+        # Aplica el estado de stock elegido en la lista desplegable y vuelve a la
+        # primera página.
         index = self.stock_combo.current()
         self.state.stock_status = STOCK_KEYS[index] if 0 <= index < len(STOCK_KEYS) else "all"
         self.state.page = 1
         self.reloadInventory()
 
     def _onPriceChanged(self, *_args: object) -> None:
-        # Debounce de 400 ms para los campos de precio mínimo/máximo.
-        #
-        # Cancela el trabajo pendiente y programa `_applyPriceFilters`.
+        # Espera 400 milisegundos desde el último cambio de precio antes de aplicar los
+        # límites mínimo y máximo.
         if self._price_job is not None:
             self.after_cancel(self._price_job)
         self._price_job = self.after(400, self._applyPriceFilters)
@@ -472,8 +441,8 @@ class InventoryView(ttk.Frame):
     def clearFilters(self) -> None:
         # Limpia búsqueda, stock y precios, y recarga la tabla.
         #
-        # Los `.set` de los `StringVar` disparan los debounces, pero como
-        # al final se llama a `reloadInventory` el resultado es el mismo.
+        # Cancelar las recargas diferidas para no perder la selección ni
+        # volver a la primera página si se navega justo después de limpiar.
         self.state.search = ""
         self.state.stock_status = "all"
         self.state.price_min = None
@@ -483,12 +452,15 @@ class InventoryView(ttk.Frame):
         self.stock_combo.current(0)
         self.price_min_var.set("")
         self.price_max_var.set("")
+        for job in (self._search_job, self._price_job):
+            if job is not None:
+                self.after_cancel(job)
+        self._search_job = self._price_job = None
         self.reloadInventory()
 
     def _sortBy(self, column: str) -> None:
-        # Ordena por la columna clickeada (y alterna ascendente/descendente).
-        #
-        # Guarda el criterio en el estado y llama a `reloadInventory`.
+        # Ordena la tabla por la columna elegida. Si se vuelve a seleccionar la misma
+        # columna, invierte el orden.
         if self.state.sort_key == column:
             self.state.sort_reverse = not self.state.sort_reverse
         else:
@@ -514,7 +486,10 @@ class InventoryView(ttk.Frame):
             if product is None:
                 self.database.addProduct(dialog.result)
             else:
-                self.database.updateProduct(product.product_id, dialog.result)
+                self.database.updateProduct(product.product_id, dialog.result, expected=product)
+        except ProductChangedError:
+            self._notifyProductChanged()
+            return
         except sqlite3.IntegrityError:
             messagebox.showerror(
                 self.translator.translate("common.error"),
@@ -559,16 +534,27 @@ class InventoryView(ttk.Frame):
         )
         if not confirmed:
             return
-        self.database.deleteProduct(product.product_id)
-        page_size = max(1, int(self.app.settings.rows_per_page))
+        try:
+            self.database.deleteProduct(product.product_id, expected=product)
+        except ProductChangedError:
+            self._notifyProductChanged()
+            return
         if self.state.page > 1 and len(self._page_products) <= 1:
             self.state.page -= 1
         self.reloadInventory()
 
+    def _notifyProductChanged(self) -> None:
+        # Actualiza la lista y avisa que otra ventana modificó o eliminó el producto.
+        self.reloadInventory()
+        messagebox.showwarning(
+            self.translator.translate("common.warning"),
+            self.translator.translate("inventory.changed"),
+            parent=self,
+        )
+
     def _selectedProduct(self) -> Product | None:
-        # Devuelve el producto de la fila seleccionada (o None).
-        #
-        # Usa `Treeview.selection` y `Database.getProduct`.
+        # Recupera la versión del producto que se ve en la fila seleccionada. Esto
+        # permite detectar cambios de otra ventana al guardar o eliminar.
         selection = self.tree.selection()
         if not selection:
             return None
@@ -576,7 +562,7 @@ class InventoryView(ttk.Frame):
             product_id = int(selection[0])
         except ValueError:
             return None
-        return self.database.getProduct(product_id)
+        return self._page_products.get(product_id)
 
     def _onSelectionChanged(self, _event: tk.Event | None = None) -> None:
         # Habilita Editar/Eliminar sólo si hay una fila seleccionada.
@@ -617,18 +603,12 @@ class InventoryView(ttk.Frame):
 
 
 def _parseOptionalFloat(text: str) -> float | None:
-    # Convierte '1234,5' o '1234.5' en float; vacío o inválido es None.
-    #
-    # Acepta coma o punto decimal y descarta negativos. La usa
-    # `_applyPriceFilters`.
-    cleaned = text.strip().replace(",", ".")
-    if not cleaned:
-        return None
+    # Interpreta el límite de precio con coma o punto decimal. Devuelve None si el campo
+    # está vacío o el valor es inválido.
     try:
-        value = float(cleaned)
+        return parsePrice(text)
     except ValueError:
         return None
-    return value if value >= 0 else None
 
 
 def _plainOptional(value: float | None) -> str:
@@ -637,4 +617,4 @@ def _plainOptional(value: float | None) -> str:
     # La usa `_buildInterface` para precargar los campos de precio.
     if value is None:
         return ""
-    return f"{value:g}"
+    return str(int(value)) if float(value).is_integer() else str(value)

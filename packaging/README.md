@@ -36,6 +36,11 @@ El resultado queda en `dist/`:
 - Los scripts de Linux y macOS además crean un `.tar.gz` / `.zip` listo
   para subir a GitHub Releases.
 
+Si ejecutaste la aplicación dentro de `dist/`, mové la carpeta de la app
+con su base y sus respaldos fuera de `dist/` antes de recompilar. El proceso
+de compilación reemplaza la carpeta de salida. Para proteger los datos,
+`build.py` se detiene si encuentra archivos de base de datos allí.
+
 ## Compatibilidad con sistemas viejos
 
 - **Windows 7**: es el último Windows que soporta Python 3.8; compilá con
@@ -56,6 +61,6 @@ listos para descargar; sin tag, los deja como artefactos de la ejecución
 (requieren cuenta de GitHub para bajarlos).
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.1.1
+git push origin v1.1.1
 ```

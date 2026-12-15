@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import csv
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-from .models import Product
+from .files import atomicTextFile
+from .models import Product, parseInteger, parseName, parsePrice
 
 # Nombres aceptados para cada columna: sirve para leer archivos
 # de la versión vieja (itemId, itemName, ...) sin pedir conversión.
@@ -24,11 +26,8 @@ FIELD_ALIASES: Dict[str, Tuple[str, ...]] = {
 
 
 def readProductsFile(path: str | Path) -> Tuple[List[Product], List[str]]:
-    # Lee productos desde CSV o JSON.
-    #
-    # Devuelve la lista de productos válidos y los errores encontrados,
-    # sin cortar la importación por una fila rota. Según la extensión
-    # llama a `_readJson` o `_readCsv`.
+    # Elige el lector según la extensión del archivo y devuelve los productos válidos
+    # junto con los errores de las filas descartadas.
     file_path = Path(path)
     suffix = file_path.suffix.lower()
     if suffix == ".json":
@@ -45,26 +44,33 @@ def writeProductsFile(path: str | Path, products: List[Product]) -> None:
     file_path = Path(path)
     if file_path.suffix.lower() == ".json":
         _writeJson(file_path, products)
-    else:
+    elif file_path.suffix.lower() == ".csv":
         _writeCsv(file_path, products)
+    else:
+        raise ValueError("Usá un archivo .csv o .json para exportar.")
 
 
 # ----------------------------------------------------------------------
 # Lectura
 # ----------------------------------------------------------------------
 def _readCsv(path: Path) -> Tuple[List[Product], List[str]]:
-    # Lee un CSV fila por fila con `csv.DictReader`.
-    #
-    # Cada fila pasa por `_productFromMapping`; las inválidas se acumulan
-    # en `errors` y las de ID repetido se omiten. Devuelve (productos, errores).
+    # Lee el archivo CSV fila por fila. Registra los errores y conserva el primer
+    # producto válido de cada ID.
     products: List[Product] = []
     errors: List[str] = []
     seen_ids: set[int] = set()
     with open(path, "r", encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file)
+        reader = csv.DictReader(file, strict=True)
         if not reader.fieldnames:
             return products, ["El archivo está vacío."]
-        for line_number, row in enumerate(reader, start=2):
+        headers = [key.strip().lower() for key in reader.fieldnames]
+        if len(headers) != len(set(headers)):
+            raise ValueError("El CSV contiene encabezados repetidos.")
+        for row in reader:
+            line_number = reader.line_num
+            if None in row:
+                errors.append(f"Línea {line_number}: hay columnas de más.")
+                continue
             product, error = _productFromMapping(row, line_number)
             if error:
                 errors.append(error)
@@ -80,15 +86,12 @@ def _readCsv(path: Path) -> Tuple[List[Product], List[str]]:
 
 
 def _readJson(path: Path) -> Tuple[List[Product], List[str]]:
-    # Lee un JSON con `json.load`.
-    #
-    # Acepta una lista de objetos o un objeto con las claves `products` o
-    # `items`. Cada elemento pasa por `_productFromMapping`; los IDs
-    # repetidos se omiten. Devuelve (productos, errores).
-    with open(path, "r", encoding="utf-8") as file:
-        raw = json.load(file)
+    # Lee una lista de productos o un objeto que la contiene en la clave products o
+    # items. Informa los errores y omite los ID repetidos.
+    with open(path, "r", encoding="utf-8-sig") as file:
+        raw = json.load(file, parse_float=Decimal)
     if isinstance(raw, dict):
-        raw = raw.get("products", raw.get("items", []))
+        raw = raw.get("products", raw.get("items"))
     if not isinstance(raw, list):
         raise ValueError("El JSON tiene que ser una lista de productos.")
     products: List[Product] = []
@@ -125,39 +128,30 @@ def _productFromMapping(
     }
 
     def pick(field: str) -> object:
-        # Devuelve el primer alias presente con valor no vacío.
+        # Busca el primer nombre de columna admitido que tenga un valor para el campo
+        # solicitado.
         for alias in FIELD_ALIASES[field]:
             if alias in normalized and normalized[alias] not in (None, ""):
                 return normalized[alias]
         return None
 
-    raw_id = pick("id")
     try:
-        product_id = int(str(raw_id).strip())
-    except (TypeError, ValueError):
-        return None, f"Línea {line_number}: ID inválido ({raw_id!r})."
-    if product_id < 0:
-        return None, f"Línea {line_number}: el ID no puede ser negativo."
-
-    name = str(pick("name") or "").strip()
-    if not name:
-        return None, f"Línea {line_number}: falta el nombre."
-
-    raw_price = pick("price")
-    try:
-        price = float(str(raw_price).replace(",", ".")) if raw_price is not None else 0.0
+        product_id = parseInteger(pick("id"))
     except ValueError:
-        return None, f"Línea {line_number}: precio inválido ({raw_price!r})."
-    if price < 0:
-        return None, f"Línea {line_number}: el precio no puede ser negativo."
-
-    raw_quantity = pick("quantity")
+        return None, f"Línea {line_number}: ID inválido."
     try:
-        quantity = int(float(str(raw_quantity))) if raw_quantity is not None else 0
+        name = parseName(pick("name"))
     except ValueError:
-        return None, f"Línea {line_number}: cantidad inválida ({raw_quantity!r})."
-    if quantity < 0:
-        return None, f"Línea {line_number}: la cantidad no puede ser negativa."
+        return None, f"Línea {line_number}: nombre vacío o inválido."
+    # Un campo ausente no debe reemplazar el precio o stock existente por 0.
+    try:
+        price = parsePrice(pick("price"))
+    except ValueError:
+        return None, f"Línea {line_number}: precio vacío o inválido."
+    try:
+        quantity = parseInteger(pick("quantity"), allow_decimal=True)
+    except ValueError:
+        return None, f"Línea {line_number}: cantidad vacía o inválida."
 
     return Product(product_id=product_id, name=name, price=price, quantity=quantity), None
 
@@ -166,23 +160,23 @@ def _productFromMapping(
 # Escritura
 # ----------------------------------------------------------------------
 def _writeCsv(path: Path, products: List[Product]) -> None:
-    # Escribe el CSV con encabezado `id,name,price,quantity`.
-    #
-    # Usa `csv.writer` y lo llama `writeProductsFile`.
-    with open(path, "w", encoding="utf-8", newline="") as file:
-        writer = csv.writer(file)
+    # Guarda el inventario en CSV y protege los nombres que una planilla de cálculo
+    # podría interpretar como fórmulas.
+    with atomicTextFile(path) as file:
+        writer = csv.writer(file, quoting=csv.QUOTE_NONNUMERIC)
         writer.writerow(["id", "name", "price", "quantity"])
         for product in products:
-            writer.writerow(
-                [product.product_id, product.name, product.price, product.quantity]
-            )
+            # Reducir la interpretación de nombres como fórmulas al abrir
+            # el CSV en una planilla. parseName quita el tab al reimportar.
+            name = product.name.strip()
+            if name.startswith(tuple("=+-@＝＋－＠")):
+                name = "\t" + name
+            writer.writerow([product.product_id, name, product.price, product.quantity])
 
 
 def _writeJson(path: Path, products: List[Product]) -> None:
-    # Escribe una lista de objetos JSON legible (indentada).
-    #
-    # Convierte cada `Product` en un diccionario y usa `json.dump`.
-    # Lo llama `writeProductsFile`.
+    # Convierte los productos en una lista de objetos JSON y conserva las tildes y demás
+    # caracteres del nombre.
     data = [
         {
             "id": product.product_id,
@@ -192,5 +186,5 @@ def _writeJson(path: Path, products: List[Product]) -> None:
         }
         for product in products
     ]
-    with open(path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=2, ensure_ascii=False)
+    with atomicTextFile(path) as file:
+        json.dump(data, file, indent=2, ensure_ascii=False, allow_nan=False)

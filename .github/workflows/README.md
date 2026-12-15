@@ -11,4 +11,5 @@ la Release correspondiente.
 ## `tests.yml` · Pruebas
 
 Ejecuta las pruebas unitarias en cada push y pull request, en los tres
-sistemas operativos.
+sistemas operativos. En Linux también prueba la interfaz de Tkinter con Xvfb,
+una base temporal y ajustes aislados.

@@ -13,8 +13,8 @@ DEFAULT_THEME = "dark"
 
 @dataclass(frozen=True)
 class Theme:
-    # Paleta de colores de un tema.
-    # Paleta de colores de un tema.
+    # Define los colores del fondo, los textos, los botones y los estados de selección
+    # de cada tema.
 
     key: str
     name_key: str
@@ -220,18 +220,13 @@ def availableThemes() -> List[Theme]:
 
 
 def getTheme(key: str) -> Theme:
-    # Busca un tema por clave y cae en el tema por defecto.
-    #
-    # La llaman `InventoryApp` al arrancar y al aplicar un tema.
+    # Busca el tema por su clave y devuelve el predeterminado si no lo encuentra.
     return THEMES.get(key, THEMES[DEFAULT_THEME])
 
 
 def blendColors(color_a: str, color_b: str, ratio: float) -> str:
-    # Mezcla dos colores hex.
-    #
-    # Sirve para generar fondos suaves de filas (stock bajo, agotado) a
-    # partir del color de superficie y el color de alerta. Llama a
-    # `_hexToRgb` y la usan `InventoryView` y `ThemePreview`.
+    # Combina dos colores en la proporción indicada. Se usa para resaltar las filas con
+    # stock bajo o agotado.
     ratio = max(0.0, min(1.0, ratio))
     a = _hexToRgb(color_a)
     b = _hexToRgb(color_b)
@@ -248,11 +243,8 @@ def _hexToRgb(color: str) -> tuple[int, int, int]:
 
 
 def applyTtkTheme(root: tk.Misc, theme: Theme, font_family: str = "TkDefaultFont") -> None:
-    # Aplica la paleta a todos los estilos de ttk que usa la app.
-    #
-    # Configura el estilo base, contenedores, etiquetas, botones, campos,
-    # tabla, scrollbars y tarjetas. La llama `InventoryApp` al iniciar y
-    # cada vez que se cambia de tema. No modifica la paleta: sólo la pinta.
+    # Aplica los colores y la tipografía del tema a los controles de la interfaz,
+    # incluidas las tablas y las barras de desplazamiento.
     import tkinter as tk
     from tkinter import ttk
 
@@ -311,6 +303,7 @@ def applyTtkTheme(root: tk.Misc, theme: Theme, font_family: str = "TkDefaultFont
     style.configure(
         "TButton",
         padding=(12, 6),
+        width=0,
         background=theme.surface_alt,
         foreground=theme.text,
         bordercolor=theme.border,
@@ -446,7 +439,7 @@ def applyTtkTheme(root: tk.Misc, theme: Theme, font_family: str = "TkDefaultFont
         fieldbackground=theme.surface,
         foreground=theme.text,
         bordercolor=theme.border,
-        rowheight=30,
+        rowheight=32,
         font=base,
     )
     style.map(
@@ -493,7 +486,7 @@ def applyTtkTheme(root: tk.Misc, theme: Theme, font_family: str = "TkDefaultFont
         font=bold,
     )
 
-    # Listas desplegables de los combobox (son widgets clásicos).
+    # Colores de las listas desplegables de Tkinter.
     root.option_add("*TCombobox*Listbox.background", theme.surface)  # type: ignore[attr-defined]
     root.option_add("*TCombobox*Listbox.foreground", theme.text)  # type: ignore[attr-defined]
     root.option_add("*TCombobox*Listbox.selectBackground", theme.accent)  # type: ignore[attr-defined]
